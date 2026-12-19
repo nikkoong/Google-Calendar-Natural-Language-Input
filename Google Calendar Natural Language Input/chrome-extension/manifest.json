@@ -35,6 +35,12 @@
     "default_title": "Add GCal Event",
     "default_popup": "popup.html"
   },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "omnibox": {
+    "keyword": "cal"
+  },
   "content_scripts": [
     {
       "matches": [

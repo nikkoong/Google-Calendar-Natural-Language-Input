@@ -13,10 +13,10 @@ export const CALENDAR_VALIDATION = {
   
   // Validation messages
   messages: {
-    invalidEmail: 'Invalid calendar ID format. Calendar IDs must be valid email addresses.\n\nExamples:\n• your-calendar@gmail.com\n• calendar+work@example.com\n• calendar123@domain.co.uk\n• work.calendar@company.org',
-    invalidNickname: 'Invalid nickname format. Nicknames must start with @ and contain only alphanumeric characters (letters and numbers). No spaces, hyphens, or special characters allowed.\n\nExample: @work, @personal, @gym123',
-    tooLong: 'Calendar ID is too long. Please use a shorter email address (maximum 254 characters).',
-    missingFields: 'Please enter both nickname and calendar ID'
+    invalidEmail: 'That doesn\'t look like a calendar ID. It looks like an email address, e.g. abc123@group.calendar.google.com.',
+    invalidNickname: 'Nicknames can only use letters and numbers, e.g. @work or @gym2.',
+    tooLong: 'That calendar ID is too long (254 characters at most).',
+    missingFields: 'Enter a nickname and a calendar ID.'
   }
 };
 
@@ -94,6 +94,9 @@ export const ChromeStorage = {
       const savedCalendars = await this.getSavedCalendars();
       delete savedCalendars[nickname];
       await this.setSavedCalendars(savedCalendars);
+      if ((await this.getDefaultCalendar()) === nickname) {
+        await this.setDefaultCalendar(null);
+      }
     } catch (error) {
       console.error('Error removing calendar:', error);
       let errorMessage = 'Error removing calendar. ';
@@ -108,25 +111,32 @@ export const ChromeStorage = {
     }
   },
 
-  // Add or update a calendar
-  async saveCalendar(nickname, calendarId) {
-    try {
-      const savedCalendars = await this.getSavedCalendars();
-      
-      // Check for duplicate and get confirmation if needed
-      if (savedCalendars[nickname]) {
-        const confirmOverwrite = confirm(`The nickname "${nickname}" already exists with calendar ID:\n${savedCalendars[nickname]}\n\nDo you want to overwrite it with the new calendar ID:\n${calendarId}?`);
-        if (!confirmOverwrite) {
-          return false; // User cancelled
-        }
-      }
-      
-      savedCalendars[nickname] = calendarId;
-      await this.setSavedCalendars(savedCalendars);
-      return true; // Success
-    } catch (error) {
-      throw error; // Re-throw to be handled by caller
+  // Add or update a calendar. Returns { saved: false, existing } when the
+  // nickname is taken and overwrite wasn't asked for, so the UI can confirm.
+  async saveCalendar(nickname, calendarId, { overwrite = false } = {}) {
+    const savedCalendars = await this.getSavedCalendars();
+    const existing = savedCalendars[nickname];
+    if (existing && existing !== calendarId && !overwrite) {
+      return { saved: false, existing };
     }
+    savedCalendars[nickname] = calendarId;
+    await this.setSavedCalendars(savedCalendars);
+    return { saved: true };
+  },
+
+  // Calendar used when an event has no @nickname (a nickname, or null).
+  async getDefaultCalendar() {
+    try {
+      const { defaultCalendar } = await chrome.storage.sync.get('defaultCalendar');
+      return defaultCalendar || null;
+    } catch (error) {
+      console.error('Error loading default calendar:', error);
+      return null;
+    }
+  },
+
+  async setDefaultCalendar(nickname) {
+    await chrome.storage.sync.set({ defaultCalendar: nickname || null });
   },
 
   // Get Quick Add button visibility preference
@@ -199,3 +209,26 @@ export function formatNicknameInput(input) {
   
   input.value = value;
 }
+
+// Recently created entries, newest first, for ↑ in the popup and the
+// address-bar keyword. Kept on this device only.
+export const HISTORY_LIMIT = 20;
+
+export const History = {
+  async get() {
+    try {
+      const { history } = await chrome.storage.local.get('history');
+      return Array.isArray(history) ? history : [];
+    } catch (error) {
+      return [];
+    }
+  },
+
+  async add(text) {
+    const entry = (text || '').trim();
+    if (!entry) return;
+    const history = (await this.get()).filter(h => h !== entry);
+    history.unshift(entry);
+    await chrome.storage.local.set({ history: history.slice(0, HISTORY_LIMIT) });
+  }
+};

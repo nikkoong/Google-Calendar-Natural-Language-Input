@@ -475,16 +475,16 @@ runner.test('Calendar validation - auto-adds @ to nickname', () => {
 });
 
 runner.test('Calendar validation - invalid email throws error', () => {
-  runner.expect(() => validateCalendar('@work', 'invalid-email')).toThrow('Invalid calendar ID format');
+  runner.expect(() => validateCalendar('@work', 'invalid-email')).toThrow("doesn't look like a calendar ID");
 });
 
 runner.test('Calendar validation - invalid nickname throws error', () => {
-  runner.expect(() => validateCalendar('@work-team', 'john@company.com')).toThrow('Invalid nickname format');
+  runner.expect(() => validateCalendar('@work-team', 'john@company.com')).toThrow('Nicknames can only use letters and numbers');
 });
 
 runner.test('Calendar validation - missing fields throws error', () => {
-  runner.expect(() => validateCalendar('', 'john@company.com')).toThrow('Please enter both nickname and calendar ID');
-  runner.expect(() => validateCalendar('@work', '')).toThrow('Please enter both nickname and calendar ID');
+  runner.expect(() => validateCalendar('', 'john@company.com')).toThrow('Enter a nickname and a calendar ID');
+  runner.expect(() => validateCalendar('@work', '')).toThrow('Enter a nickname and a calendar ID');
 });
 
 // =============================================================================
@@ -787,6 +787,68 @@ runner.test('Parser - recurrence descriptions', () => {
 
 // Export the test runner for external use
 export { runner };
+
+
+runner.test('Parser - "night" and "morning" inside titles', () => {
+  check('Date night next Friday', { title: 'Date night', day: '2026-12-25', allDay: true });
+  check('Game night 8pm', { title: 'Game night', start: '20:00' });
+  check('Movie night tonight', { title: 'Movie night', day: '2026-12-19', start: '19:00' });
+  check('Morning run tomorrow 7am', { title: 'Morning run', day: '2026-12-20', start: '07:00' });
+  check('Good morning standup Monday', { title: 'Good morning standup', day: '2026-12-21', allDay: true });
+});
+
+runner.test('Parser - part-of-day words tied to a day are times', () => {
+  check('Friday night drinks', { title: 'Drinks', day: '2026-12-25', start: '20:00' });
+  check('Call mom tomorrow evening', { title: 'Call mom', day: '2026-12-20', start: '19:00' });
+  check('Lunch at noon tomorrow', { title: 'Lunch', day: '2026-12-20', start: '12:00' });
+  check('Gym this morning', { title: 'Gym', day: '2026-12-19', start: '09:00' });
+  check('Lunch noon', { title: 'Lunch', day: '2026-12-20', start: '12:00' });
+});
+
+runner.test('Parser - repeats that end', () => {
+  check('Standup every Monday until March', {
+    title: 'Standup', day: '2026-12-21',
+    rrule: 'RRULE:FREQ=WEEKLY;INTERVAL=1;BYDAY=MO;UNTIL=20270301'
+  });
+  check('Yoga every week for 6 weeks', {
+    title: 'Yoga', rrule: 'RRULE:FREQ=WEEKLY;INTERVAL=1;UNTIL=20270129'
+  });
+  check('Class every Tuesday 6pm 10 times', {
+    title: 'Class', day: '2026-12-22', start: '18:00',
+    rrule: 'RRULE:FREQ=WEEKLY;INTERVAL=1;BYDAY=TU;COUNT=10'
+  });
+  const e = check('Review notes until Friday', { title: 'Review notes', day: '2026-12-25' });
+  runner.expect(e.rrule).toBe(null);
+});
+
+runner.test('Parser - "for N days" makes a multi-day event', () => {
+  check('Conference Mar 3 for 3 days', {
+    title: 'Conference', day: '2027-03-03', endDay: '2027-03-06', allDay: true
+  });
+  check('Work 9am until 5pm', { title: 'Work', start: '09:00', end: '17:00' });
+});
+
+runner.test('Parser - links go to details, meeting links to location', () => {
+  check('Call (https://meet.google.com/abc-defg-hij) Friday 3pm', {
+    title: 'Call', location: 'https://meet.google.com/abc-defg-hij', start: '15:00'
+  });
+  check('Read www.example.com/article. Friday', {
+    title: 'Read', details: 'https://www.example.com/article', day: '2026-12-25'
+  });
+});
+
+
+runner.test('parseInput - default calendar applies only without an @nickname', () => {
+  const calendars = { '@work': 'team@company.com', '@home': 'me@gmail.com' };
+  const [a, b] = parseInput('Planning Monday 10am; Dinner 7pm @home', { now: NOW, calendars, defaultCalendar: '@work' });
+  runner.expect(a.calendarId).toBe('team@company.com');
+  runner.expect(a.usedDefault).toBe(true);
+  runner.expect(b.calendarId).toBe('me@gmail.com');
+  runner.expect(b.usedDefault).toBe(false);
+  // A default that no longer exists is ignored.
+  const [c] = parseInput('Planning Monday 10am', { now: NOW, calendars, defaultCalendar: '@gone' });
+  runner.expect(c.calendarId).toBe(null);
+});
 
 // Run tests if this file is executed directly
 if (import.meta.url === new URL(import.meta.url).href) {

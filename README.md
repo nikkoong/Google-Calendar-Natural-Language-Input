@@ -14,6 +14,8 @@ Quick Add was a Google Calendar feature that enabled creating calendar events fr
 5. Date night next Friday; walk dog in 30min 
 6. Check engine oil Thursday at 5pm every 6 months; check tires today every 410 days
 7. Meeting with team @work 2pm; Personal dentist appointment 4pm (calendar targeting per event)
+8. Standup every weekday 9:30am until March; Piano lesson every Tuesday 5pm 10 times
+9. Team call Friday 3pm https://zoom.us/j/123 (meeting links become the location)
 
 ### Updates September 2025
 * **Quick Add Button Toggle**: Added user control over the Quick Add button visibility. The button is now hidden by default and can be toggled on/off through the extension popup settings menu.
@@ -50,14 +52,16 @@ Quick Add was a Google Calendar feature that enabled creating calendar events fr
 3. Returns a Google Calendar URL for adding the event to your calendar.
 
 The extension can be used in multiple ways:
-- **Popup Interface**: Click the extension icon or press the keyboard shortcut (`⌘⇧E` on Mac, `Ctrl+Shift+E` elsewhere; change it under Settings → Keyboard shortcut) to open the popup and enter event details
+- **Popup Interface**: Click the extension icon or press the keyboard shortcut (`⌘⇧E` on Mac, `Ctrl+Shift+E` elsewhere; change it under Settings → Keyboard shortcut) to open the popup and enter event details. Press ↑ in the empty box for recent entries.
+- **Address bar**: Type `cal`, a space, then your event (`cal lunch fri 1pm`) and press Enter
 - **Quick Add Button**: Enable it in Settings to show a "Quick add" button in the bottom-right corner of Google Calendar, which opens the same window as a panel
 - **Calendar Settings**: Set up calendar nicknames (like @work, @personal) for easy event targeting
 
 ### Extension Settings
 The extension popup includes a settings menu where you can:
 - **Toggle Quick Add Button**: Show or hide the Quick Add button on Google Calendar (hidden by default)
-- **Manage Calendar Nicknames**: Set up shortcuts like @work or @personal to quickly target specific calendars
+- **Manage Calendar Nicknames**: Set up shortcuts like @work or @personal to quickly target specific calendars; they're suggested as you type `@`
+- **Default calendar**: Choose where events without a nickname go
 
 Changes that were made to Max's original Chrome Extension:
 1. A keyboard shortcut to trigger the text entry popup (for natural language calendar event entry)

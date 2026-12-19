@@ -210,18 +210,98 @@ function extractDuration(text) {
   return null;
 }
 
+// Links: pasted URLs go to the description; a video-call link becomes the
+// location when none was given.
+const MEETING_LINK = /(?:^|\.)(?:zoom\.us|meet\.google\.com|teams\.microsoft\.com|teams\.live\.com|webex\.com|whereby\.com)(?:[/:?#]|$)/i;
+
+function extractLinks(text) {
+  const re = /(^|[\s(])((?:https?:\/\/|www\.)[^\s]+)/gi;
+  const links = [];
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    let url = m[2];
+    // Drop trailing punctuation that is almost never part of a link.
+    while (/[.,;:!?'"]$/.test(url) || (url.endsWith(')') && !url.includes('('))) {
+      url = url.slice(0, -1);
+    }
+    const start = m.index + m[1].length;
+    const href = /^www\./i.test(url) ? `https://${url}` : url;
+    let host = '';
+    try { host = new URL(href).hostname; } catch { /* keep empty */ }
+    links.push({ start, end: start + url.length, url: href, meeting: MEETING_LINK.test(host) });
+  }
+  return links;
+}
+
+// How a repeating series ends: "until March 1", "for 6 weeks", "10 times".
+// "for N days/weeks" on a one-off event instead makes it span that long.
+const SPAN_RE = /\bfor\s+(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(day|week|month|year)s?\b/i;
+const COUNT_RE = /\b(?:for\s+)?(\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+times\b/i;
+const UNTIL_RE = /\b(?:until|till|til|through|thru|ending(?:\s+on)?)\s+/gi;
+
+function extractUntil(text, now) {
+  UNTIL_RE.lastIndex = 0;
+  let m;
+  while ((m = UNTIL_RE.exec(text)) !== null) {
+    const after = m.index + m[0].length;
+    const [result] = parser.parse(text.slice(after), now, { forwardDate: true });
+    if (result && result.index === 0 && hasDate(result) && !hasTime(result)) {
+      return { start: m.index, end: after + result.text.length, date: startOfDay(result.start.date()) };
+    }
+  }
+  return null;
+}
+
+function addUnits(d, n, unit) {
+  const r = new Date(d);
+  if (unit === 'day') r.setDate(r.getDate() + n);
+  if (unit === 'week') r.setDate(r.getDate() + 7 * n);
+  if (unit === 'month') r.setMonth(r.getMonth() + n);
+  if (unit === 'year') r.setFullYear(r.getFullYear() + n);
+  return r;
+}
+
 // ---------------------------------------------------------------------------
 // Date helpers
 // ---------------------------------------------------------------------------
 
+// chrono still handles "tonight" itself; other part-of-day words are handled
+// by extractPartOfDay below.
 const FUZZY_TIME_HOURS = [
-  [/\bnoon\b/i, 12],
-  [/\bmidnight\b/i, 0],
-  [/\bmorning\b/i, 9],
-  [/\bafternoon\b/i, 14],
-  [/\b(?:evening|tonight)\b/i, 19],
-  [/\bnight\b/i, 20]
+  [/\btonight\b/i, 19]
 ];
+
+// "morning", "night", "noon"... are a time only when tied to a day or framed
+// as a time ("this morning", "Friday night", "at noon", "tomorrow evening").
+// Otherwise they're part of the title: "Date night", "Morning run".
+const PART_OF_DAY_HOURS = { morning: 9, afternoon: 14, evening: 19, night: 20, noon: 12, midnight: 0 };
+const PART_OF_DAY_RE = new RegExp(
+  `\\b(?:(this|in\\s+the|at|by|tomorrow|today|yesterday|${WEEKDAY_PATTERN})\\s+)?(morning|afternoon|evening|night|noon|midnight)\\b`,
+  'gi'
+);
+const DAY_QUALIFIER = new RegExp(`^(?:tomorrow|today|yesterday|${WEEKDAY_PATTERN})$`, 'i');
+
+function extractPartOfDay(text) {
+  PART_OF_DAY_RE.lastIndex = 0;
+  let time = null;    // first qualified match: { start, end, hour }
+  const hide = [];    // unqualified words: kept in the title, hidden from chrono
+  let m;
+  while ((m = PART_OF_DAY_RE.exec(text)) !== null) {
+    const hour = PART_OF_DAY_HOURS[m[2].toLowerCase()];
+    const wordStart = m.index + m[0].length - m[2].length;
+    const word = m[2].toLowerCase();
+    if (!m[1] && word !== 'noon' && word !== 'midnight') {
+      hide.push({ start: wordStart, end: m.index + m[0].length });
+    } else if (!time) {
+      // Leave a day word ("Friday", "tomorrow") for chrono to read as the date.
+      const start = DAY_QUALIFIER.test(m[1]) ? wordStart : m.index;
+      // "this morning" / "today at noon" stay today even when already past.
+      const today = !!m[1] && /^(?:this|today)$/i.test(m[1]);
+      time = { start, end: m.index + m[0].length, hour, today };
+    }
+  }
+  return { time, hide };
+}
 
 const RELATIVE_DAY_WORDS = /\b(today|tomorrow|tonight|yesterday|week|month|year|weekend)\b/i;
 
@@ -263,7 +343,7 @@ function resolveHour(component, text) {
   const minute = component.get('minute') || 0;
   if (!component.isCertain('hour')) {
     const fuzzy = fuzzyHour(text);
-    if (fuzzy !== null) hour = fuzzy;
+    if (fuzzy !== null) return { hour: fuzzy, minute: 0 };
   } else if (!component.isCertain('meridiem') && hour >= 1 && hour <= 7) {
     hour += 12;
   }
@@ -322,6 +402,17 @@ export function parseEvent(text, options = {}) {
     work = mask(work, locationToken.start, locationToken.end);
   }
 
+  const links = extractLinks(work);
+  for (const link of links) {
+    if (link.meeting && !location) {
+      location = link.url;
+    } else {
+      details = details ? `${details}\n${link.url}` : link.url;
+    }
+    spans.push({ kind: link.meeting && location === link.url ? 'location' : 'details', start: link.start, end: link.end });
+    work = mask(work, link.start, link.end);
+  }
+
   let calendar = null;
   for (const c of extractCalendar(work)) {
     if (!calendar) calendar = c.nickname;
@@ -336,6 +427,30 @@ export function parseEvent(text, options = {}) {
     recurrence = recurrenceToken.recurrence;
     spans.push({ kind: 'recurrence', start: recurrenceToken.start, end: recurrenceToken.end });
     work = mask(work, recurrenceToken.start, recurrenceToken.end);
+  }
+
+  let span = null; // { n, unit }: "for 6 weeks"
+  const spanMatch = SPAN_RE.exec(work);
+  if (spanMatch && (recurrence || /day|week/i.test(spanMatch[2]))) {
+    span = { n: toNumber(spanMatch[1]), unit: spanMatch[2].toLowerCase() };
+    spans.push({ kind: recurrence ? 'recurrence' : 'duration', start: spanMatch.index, end: spanMatch.index + spanMatch[0].length });
+    work = mask(work, spanMatch.index, spanMatch.index + spanMatch[0].length);
+  }
+
+  if (recurrence) {
+    const countMatch = COUNT_RE.exec(work);
+    if (countMatch) {
+      recurrence.count = Math.max(1, Math.round(toNumber(countMatch[1])));
+      spans.push({ kind: 'recurrence', start: countMatch.index, end: countMatch.index + countMatch[0].length });
+      work = mask(work, countMatch.index, countMatch.index + countMatch[0].length);
+    } else if (!span) {
+      const until = extractUntil(work, now);
+      if (until) {
+        recurrence.until = until.date;
+        spans.push({ kind: 'recurrence', start: until.start, end: until.end });
+        work = mask(work, until.start, until.end);
+      }
+    }
   }
 
   let durationMinutes = null;
@@ -354,12 +469,19 @@ export function parseEvent(text, options = {}) {
     work = mask(work, allDayMatch.index, allDayMatch.index + allDayMatch[0].length);
   }
 
+  const partOfDay = extractPartOfDay(work);
+  if (partOfDay.time) {
+    spans.push({ kind: 'date', start: partOfDay.time.start, end: partOfDay.time.end });
+    work = mask(work, partOfDay.time.start, partOfDay.time.end);
+  }
+
   // 3. Dates and times. "9/1-9/10" confuses chrono; an en dash (same length,
   //    so positions don't shift) makes it a proper range.
-  const chronoText = work.replace(
+  let chronoText = work.replace(
     /(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)-(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)/g,
     '$1\u2013$2'
   );
+  for (const h of partOfDay.hide) chronoText = mask(chronoText, h.start, h.end);
   const results = parser.parse(chronoText, now, { forwardDate: true });
 
   let dateSource = null;   // result that tells us the day
@@ -402,7 +524,8 @@ export function parseEvent(text, options = {}) {
     spans.push({ kind: 'date', start: r.index, end: r.index + r.text.length });
   }
 
-  const timed = !explicitAllDay && (timeSource !== null || durationMinutes !== null);
+  const partOfDayHour = partOfDay.time ? partOfDay.time.hour : null;
+  const timed = !explicitAllDay && (timeSource !== null || durationMinutes !== null || partOfDayHour !== null);
   let start;
   let end;
 
@@ -425,6 +548,9 @@ export function parseEvent(text, options = {}) {
           /\b(in|ago|from now|later)\b/i.test(timeSource.text)) {
         day = startOfDay(timeSource.start.date());
       }
+    } else if (partOfDayHour !== null) {
+      hour = partOfDayHour;
+      minute = 0;
     } else {
       // Duration but no time: start at the next quarter hour today, or 9am.
       if (day.getTime() === startOfDay(now).getTime()) {
@@ -442,7 +568,7 @@ export function parseEvent(text, options = {}) {
     start = withTime(day, hour, minute);
 
     // A bare time that has already passed today means tomorrow.
-    if (!dateSource && start < now) {
+    if (!dateSource && start < now && !(partOfDay.time && partOfDay.time.today)) {
       start = addDays(start, 1);
       day = startOfDay(start);
     }
@@ -494,6 +620,22 @@ export function parseEvent(text, options = {}) {
     }
   }
 
+  // "for 6 weeks": a repeating series ends after that long; a one-off event
+  // spans that many days.
+  if (span) {
+    if (recurrence) {
+      recurrence.until = addDays(addUnits(startOfDay(start), span.n, span.unit), -1);
+    } else if (timed) {
+      end = addUnits(end, span.n, span.unit);
+      end = addDays(end, -1);
+    } else {
+      end = addUnits(start, span.n, span.unit);
+    }
+  }
+  if (recurrence && recurrence.until && recurrence.until < startOfDay(start)) {
+    warnings.push('The repeat ends before the first event');
+  }
+
   // 4. Title = whatever wasn't recognised, minus dangling connector words.
   let title = buildTitle(original, spans);
   // "Every Monday team sync" -> "Team sync": keep the user's capitalisation.
@@ -502,7 +644,8 @@ export function parseEvent(text, options = {}) {
     title = title[0].toUpperCase() + title.slice(1);
   }
 
-  const hasDateInfo = used.length > 0 || explicitAllDay || durationMinutes !== null ||
+  const hasDateInfo = used.length > 0 || explicitAllDay || durationMinutes !== null || !!span ||
+    partOfDayHour !== null ||
     !!(recurrence && recurrence.byday);
   if (!hasDateInfo) {
     warnings.push('No date found, so this is all day today');
@@ -517,7 +660,7 @@ export function parseEvent(text, options = {}) {
     end,
     allDay: !timed,
     recurrence,
-    rrule: recurrence ? toRRule(recurrence) : null,
+    rrule: recurrence ? toRRule(recurrence, !timed) : null,
     details,
     location,
     calendar,
@@ -527,7 +670,7 @@ export function parseEvent(text, options = {}) {
   };
 }
 
-const CONNECTOR_BEFORE = /\b(?:at|on|from|starting|beginning|by|due|this|next)\s*$/i;
+const CONNECTOR_BEFORE = /\b(?:at|on|from|starting|beginning|by|due|this|next|until|till|til|through|thru)\s*$/i;
 
 function buildTitle(original, spans) {
   const sorted = [...spans].sort((a, b) => a.start - b.start);
@@ -548,16 +691,31 @@ function buildTitle(original, spans) {
   }
   out += original.slice(cursor);
   return out
+    .replace(/\(\s*\)|\[\s*\]/g, ' ')
     .replace(/\s+/g, ' ')
     .replace(/\s+([,.!?])/g, '$1')
-    .replace(/^[\s,;:\-\u2013]+|[\s,;:\-\u2013]+$/g, '')
+    .replace(/([,.!?])(?=[,.!?])/g, '')
+    .replace(/^[\s,;:\-\u2013]+|[\s,;:.\-\u2013]+$/g, '')
     .trim();
 }
 
-export function toRRule(recurrence) {
+export function toRRule(recurrence, allDay = false) {
   let rule = `RRULE:FREQ=${recurrence.freq};INTERVAL=${recurrence.interval}`;
   if (recurrence.byday && recurrence.byday.length) {
     rule += `;BYDAY=${recurrence.byday.join(',')}`;
+  }
+  if (recurrence.count) {
+    rule += `;COUNT=${recurrence.count}`;
+  } else if (recurrence.until) {
+    if (allDay) {
+      rule += `;UNTIL=${formatGoogleDate(recurrence.until, true)}`;
+    } else {
+      // Timed series: the end of that day in local time, written in UTC.
+      const u = new Date(recurrence.until);
+      u.setHours(23, 59, 59, 0);
+      const p = (n) => String(n).padStart(2, '0');
+      rule += `;UNTIL=${u.getUTCFullYear()}${p(u.getUTCMonth() + 1)}${p(u.getUTCDate())}T${p(u.getUTCHours())}${p(u.getUTCMinutes())}${p(u.getUTCSeconds())}Z`;
+    }
   }
   return rule;
 }
@@ -599,7 +757,12 @@ export function parseInput(text, options = {}) {
     try {
       const event = parseEvent(segment, options);
       let calendarId = null;
-      if (event.calendar) {
+      let usedDefault = false;
+      const fallback = options.defaultCalendar ? options.defaultCalendar.toLowerCase() : null;
+      if (!event.calendar && fallback && calendars[fallback]) {
+        calendarId = calendars[fallback];
+        usedDefault = true;
+      } else if (event.calendar) {
         calendarId = calendars[event.calendar] || null;
         if (!calendarId && options.calendars) {
           return {
@@ -611,7 +774,7 @@ export function parseInput(text, options = {}) {
           };
         }
       }
-      return { ok: true, text: segment, offset, event, calendarId };
+      return { ok: true, text: segment, offset, event, calendarId, usedDefault, calendarName: usedDefault ? fallback : event.calendar };
     } catch (error) {
       return { ok: false, text: segment, offset, event: null, error: error.message };
     }
@@ -718,6 +881,21 @@ export function describeWhen(event, now = new Date()) {
 /** e.g. "Every week on Mon, Wed", "Every 2 weeks", "Every weekday" */
 export function describeRecurrence(recurrence) {
   if (!recurrence) return '';
+  const base = describeRepeat(recurrence);
+  if (recurrence.count) return `${base}, ${recurrence.count} times`;
+  if (recurrence.until) {
+    const u = recurrence.until;
+    const label = u.toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      ...(u.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {})
+    });
+    return `${base}, until ${label}`;
+  }
+  return base;
+}
+
+function describeRepeat(recurrence) {
   const { freq, interval, byday } = recurrence;
   const unit = { DAILY: 'day', WEEKLY: 'week', MONTHLY: 'month', YEARLY: 'year' }[freq];
   if (byday && byday.length) {

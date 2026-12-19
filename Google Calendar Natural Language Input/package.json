@@ -23,7 +23,6 @@
     "playwright": "1.63.0",
     "rollup": "^4.12.1",
     "rollup-plugin-commonjs": "^10.1.0",
-    "rollup-plugin-multi-input": "^1.4.1",
     "rollup-plugin-node-resolve": "^5.2.0"
   }
 }

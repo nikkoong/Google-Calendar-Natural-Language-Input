@@ -55,9 +55,17 @@ beforeEach(async () => {
   page?.isClosed() === false && await page.close();
   page = await context.newPage();
   await page.goto(popupUrl);
-  await page.evaluate(() => chrome.storage.sync.clear());
+  await page.evaluate(() => Promise.all([chrome.storage.sync.clear(), chrome.storage.local.clear()]));
   await page.reload();
+  // Settings and errors are shown inside the popup: a native dialog is a bug.
+  page.on('dialog', (dialog) => {
+    dialogs.push(dialog.message());
+    dialog.dismiss().catch(() => {});
+  });
+  dialogs = [];
 });
+
+let dialogs = [];
 
 async function screenshot(name) {
   const height = await page.evaluate(() =>
@@ -174,6 +182,149 @@ test('multiple events open one tab each', async () => {
   assert.equal(urls[0].searchParams.get('text'), 'Vacation');
   assert.match(urls[0].searchParams.get('dates'), /^\d{4}0901\/\d{4}0911$/);
   assert.equal(urls[1].searchParams.get('recur'), 'RRULE:FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,WE');
+});
+
+// -----------------------------------------------------------------------------
+// Calendars, history and the address-bar keyword
+// -----------------------------------------------------------------------------
+
+async function saveCalendars(calendars, extra = {}) {
+  await page.evaluate(([c, e]) => chrome.storage.sync.set({ savedCalendars: c, ...e }), [calendars, extra]);
+  await page.reload();
+}
+
+test('typing @ suggests saved calendars, and Tab fills one in', async () => {
+  await saveCalendars({ '@work': 'team@company.com', '@family': 'fam@group.calendar.google.com' });
+  await page.click('#quick-event-input');
+  await page.keyboard.type('Dinner Friday 7pm @');
+  await page.waitForSelector('#mention-menu:not([hidden])');
+  assert.deepEqual(await page.locator('.mention-name').allTextContents(), ['@family', '@work']);
+
+  await page.keyboard.type('w');
+  assert.deepEqual(await page.locator('.mention-name').allTextContents(), ['@work']);
+  // Half-typed nickname: no error yet, but nothing to add either.
+  assert.equal(await page.locator('.preview-card.has-error').count(), 0);
+  assert.match(await page.locator('.preview-row-calendar').textContent(), /@w… pick a calendar/);
+  assert.equal(await page.isHidden('#quick-event-status'), true);
+  assert.equal(await page.isDisabled('#quick-event-create'), true);
+  await screenshot('07-mention-menu');
+  await page.keyboard.press('Tab');
+  assert.equal(await page.inputValue('#quick-event-input'), 'Dinner Friday 7pm @work ');
+  assert.equal(await page.isHidden('#mention-menu'), true);
+  assert.match(await page.locator('.preview-row-calendar').textContent(), /@work/);
+
+  // Escape closes the menu without clearing anything.
+  await page.keyboard.type('@');
+  await page.waitForSelector('#mention-menu:not([hidden])');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.isHidden('#mention-menu'), true);
+  assert.equal(await page.inputValue('#quick-event-input'), 'Dinner Friday 7pm @work @');
+});
+
+test('with no calendars yet, @ points to Settings', async () => {
+  await page.click('#quick-event-input');
+  await page.keyboard.type('Gym @');
+  await page.waitForSelector('.mention-setup');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#settings-view.active');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'new-nickname');
+});
+
+test('Settings: add, replace and remove calendars with inline messages, no dialogs', async () => {
+  await page.click('#quick-event-settings');
+  await page.waitForSelector('#settings-view.active');
+  assert.match(await page.textContent('#calendar-list'), /No nicknames yet/);
+
+  // Inline validation instead of alert().
+  await page.fill('#new-nickname', 'work');
+  await page.click('#save-calendar');
+  assert.match(await page.textContent('#calendar-message'), /Enter a nickname and a calendar ID/);
+  await page.fill('#new-calendar-id', 'not-an-id');
+  await page.click('#save-calendar');
+  assert.match(await page.textContent('#calendar-message'), /doesn't look like a calendar ID/);
+
+  await page.fill('#new-calendar-id', 'team@company.com');
+  await page.press('#new-calendar-id', 'Enter');
+  await page.waitForSelector('.calendar-item[data-nickname="@work"]');
+  assert.match(await page.textContent('#calendar-message'), /Saved/);
+  assert.equal(await page.inputValue('#new-nickname'), '');
+
+  // Same nickname again: asks inline, then replaces.
+  await page.fill('#new-nickname', '@work');
+  await page.fill('#new-calendar-id', 'other@company.com');
+  await page.click('#save-calendar');
+  assert.match(await page.textContent('#calendar-message'), /@work already points to team@company\.com/);
+  await page.click('#calendar-message >> text=Replace');
+  await page.waitForFunction(() => document.querySelector('.calendar-item-id')?.textContent === 'other@company.com');
+
+  // Make it the default, then remove it and undo.
+  await page.selectOption('#default-calendar', '@work');
+  await page.waitForSelector('.calendar-badge');
+  await screenshot('08-settings-calendars');
+  await page.click('.calendar-item[data-nickname="@work"] .remove-btn');
+  await page.waitForSelector('.calendar-empty');
+  assert.match(await page.textContent('#calendar-message'), /Removed @work/);
+  await page.click('#calendar-message >> text=Undo');
+  await page.waitForSelector('.calendar-item[data-nickname="@work"] .calendar-badge');
+  assert.equal(await page.inputValue('#default-calendar'), '@work');
+
+  assert.deepEqual(dialogs, []);
+});
+
+test('events without an @nickname go to the default calendar', async () => {
+  await saveCalendars({ '@work': 'team@company.com' }, { defaultCalendar: '@work' });
+  await type('Planning Monday 10am');
+  assert.match(await page.locator('.preview-row-calendar').textContent(), /@work\s+\(default\)\s+team@company\.com/);
+
+  const tabs = await watchCreatedTabs();
+  await page.press('#quick-event-input', 'Enter');
+  const [url] = await tabs.waitFor(1);
+  assert.equal(url.searchParams.get('src'), 'team@company.com');
+});
+
+test('↑ in an empty box brings back recent entries', async () => {
+  await page.evaluate(() => chrome.storage.local.set({ history: ['Newest thing 2pm', 'Older thing 9am'] }));
+  await page.reload();
+  await page.waitForSelector('.preview-hint');
+  await page.click('#quick-event-input');
+  await page.keyboard.press('ArrowUp');
+  assert.equal(await page.inputValue('#quick-event-input'), 'Newest thing 2pm');
+  await page.keyboard.press('ArrowUp');
+  assert.equal(await page.inputValue('#quick-event-input'), 'Older thing 9am');
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await page.inputValue('#quick-event-input'), 'Newest thing 2pm');
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await page.inputValue('#quick-event-input'), '');
+
+  // Creating an event adds it to the top.
+  await type('Haircut Thursday 4pm');
+  const tabs = await watchCreatedTabs();
+  await page.press('#quick-event-input', 'Enter');
+  await tabs.waitFor(1);
+  const history = await page.evaluate(() => chrome.storage.local.get('history').then((r) => r.history));
+  assert.deepEqual(history, ['Haircut Thursday 4pm', 'Newest thing 2pm', 'Older thing 9am']);
+});
+
+test('address-bar keyword "cal" previews and creates events', async () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(EXTENSION_DIR, 'manifest.json'), 'utf8'));
+  assert.equal(manifest.omnibox.keyword, 'cal');
+
+  await saveCalendars({ '@work': 'team@company.com' });
+  let [worker] = context.serviceWorkers();
+  if (!worker) worker = await context.waitForEvent('serviceworker');
+
+  const description = await worker.evaluate(() => self.gcalNL.describeInput('Lunch with Sam fri 1pm @work'));
+  assert.match(description, /^<match>Lunch with Sam<\/match> <dim>Fri, .* 1:00\s?PM .* @work<\/dim>$/);
+  assert.match(await worker.evaluate(() => self.gcalNL.describeInput('A & B <tomorrow>')), /A &amp; B/);
+
+  const tabs = await watchCreatedTabs();
+  await worker.evaluate(() => self.gcalNL.addFromText('Lunch with Sam fri 1pm @work; Call Bob 5pm', 'newForegroundTab'));
+  const urls = await tabs.waitFor(2);
+  assert.equal(urls[0].searchParams.get('text'), 'Lunch with Sam');
+  assert.equal(urls[0].searchParams.get('src'), 'team@company.com');
+  assert.equal(urls[1].searchParams.get('text'), 'Call Bob');
+  const history = await page.evaluate(() => chrome.storage.local.get('history').then((r) => r.history));
+  assert.deepEqual(history, ['Lunch with Sam fri 1pm @work; Call Bob 5pm']);
 });
 
 // -----------------------------------------------------------------------------

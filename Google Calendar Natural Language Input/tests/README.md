@@ -17,6 +17,9 @@ This folder contains comprehensive test cases for the Google Calendar Natural La
 - ✅ **Live preview** - Cards, highlighted words, example chips
 - ✅ **Error handling** - Unknown `@calendar` blocks creating and explains why
 - ✅ **Event creation** - Checks the exact Google Calendar URL of every tab opened
+- ✅ **Calendars** - `@` suggestions, default calendar, add/replace/remove/undo in Settings with inline messages (fails on any native dialog)
+- ✅ **History** - ↑/↓ walk through recent entries; creating adds to the top
+- ✅ **Address bar** - The `cal` keyword's preview text and the tabs it opens (via the service worker)
 - ✅ **Keyboard shortcut** - Settings shows the active shortcut; Change opens Chrome's shortcuts page
 - ✅ **Google Calendar button** - Off by default, appears/disappears without reload, opens the popup as a panel, Escape/click-away close it, follows dark theme (against a stand-in Calendar page)
 - 📸 **Screenshots** - Each step is saved to `test-results/e2e/`
@@ -25,6 +28,8 @@ This folder contains comprehensive test cases for the Google Calendar Natural La
 ### Parser Regressions (`npm test`, pinned to a fixed date)
 - ✅ Separate date and time ("Monday team sync 9am"), all-day events, date ranges
 - ✅ Weekday/weekend/multi-day recurrences, durations, "on the 1st", AM/PM defaults
+- ✅ Repeats that end ("until March", "for 6 weeks", "10 times"), "for 3 days" spans, links
+- ✅ "Date night", "Morning run": part-of-day words stay in the title unless tied to a day
 
 ### Validation & Security
 - ✅ **Input sanitization** - XSS prevention

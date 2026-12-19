@@ -17,6 +17,20 @@ export default [
       })
     ]
   },
+  // Service worker: the "cal" address-bar keyword. Bundles the parser too.
+  {
+    input: 'src/background.js',
+    output: {
+      file: 'chrome-extension/background.js',
+      format: 'iife'
+    },
+    plugins: [
+      resolve(),
+      commonJS({
+        include: ['node_modules/**']
+      })
+    ]
+  },
   // Google Calendar content script: the floating Quick add button.
   {
     input: 'src/content.js',
