@@ -165,6 +165,10 @@ class BuiltFilesTestRunner {
 // Create test runner instance
 const runner = new BuiltFilesTestRunner();
 
+function extractDateRange(url) {
+  return new URL(url).searchParams.get('dates');
+}
+
 function extractEventText(url) {
   try {
     const urlObj = new URL(url);
@@ -198,10 +202,9 @@ runner.test('Date range parsing works (9/1-9/10 format)', (context) => {
   const { createEventUrls } = context.window.GoogleCalendarNLP;
   const result = createEventUrls('trip 9/1-9/10');
   runner.expect(result).toHaveLength(1);
-  const eventText = extractEventText(result[0]);
-  runner.expect(eventText).toContain('trip');
-  // Should handle the date range properly (not create invalid dates)
-  runner.expect(eventText).toMatch(/trip.*September/i);
+  runner.expect(extractEventText(result[0])).toBe('trip');
+  // All-day range; Google's all-day end date is exclusive
+  runner.expect(extractDateRange(result[0])).toMatch(/^\d{4}0901\/\d{4}0911$/);
 });
 
 runner.test('Multiple date formats work', (context) => {
@@ -225,8 +228,8 @@ runner.test('Event descriptions work (d() syntax)', (context) => {
   const result = createEventUrls('Meeting tomorrow 2pm d(discuss project timeline)');
   runner.expect(result).toHaveLength(1);
   const eventText = extractEventText(result[0]);
-  runner.expect(eventText).toContain('Meeting');
-  runner.expect(eventText).toContain('discuss project timeline');
+  runner.expect(eventText).toBe('Meeting');
+  runner.expect(result[0]).toContain('details=discuss+project+timeline');
 });
 
 runner.test('Event locations work (l() syntax)', (context) => {
@@ -234,8 +237,8 @@ runner.test('Event locations work (l() syntax)', (context) => {
   const result = createEventUrls('Dinner tonight 7pm l(Applebees)');
   runner.expect(result).toHaveLength(1);
   const eventText = extractEventText(result[0]);
-  runner.expect(eventText).toContain('Dinner');
-  runner.expect(eventText).toContain('Applebees');
+  runner.expect(eventText).toBe('Dinner');
+  runner.expect(result[0]).toContain('location=Applebees');
 });
 
 runner.test('Multiple events work (; separator)', (context) => {
@@ -266,9 +269,9 @@ runner.test('Complex event with all features', (context) => {
   runner.expect(result).toHaveLength(1);
   
   const eventText = extractEventText(result[0]);
-  runner.expect(eventText).toContain('Team meeting');
-  runner.expect(eventText).toContain('weekly sync');
-  runner.expect(eventText).toContain('Conference Room A');
+  runner.expect(eventText).toBe('Team meeting');
+  runner.expect(result[0]).toContain('details=weekly+sync');
+  runner.expect(result[0]).toContain('location=Conference+Room+A');
   
   // Should have recurrence
   runner.expect(result[0]).toContain('recur=');
@@ -296,19 +299,18 @@ runner.test('Calendar substitutions work with built shared-utils', async (contex
 runner.test('Calendar validation works with built shared-utils', (context) => {
   const validateCalendar = context.SharedUtils.validateCalendar;
   
-  // Valid cases
-  const validResult = validateCalendar('@work', 'john.doe@company.com');
-  runner.expect(validResult.isValid).toBe(true);
-  
-  // Invalid nickname
-  const invalidNickname = validateCalendar('work', 'john.doe@company.com');
-  runner.expect(invalidNickname.isValid).toBe(false);
-  runner.expect(invalidNickname.error).toContain('nickname format');
-  
-  // Invalid email
-  const invalidEmail = validateCalendar('@work', 'not-an-email');
-  runner.expect(invalidEmail.isValid).toBe(false);
-  runner.expect(invalidEmail.error).toContain('calendar ID format');
+  // Valid cases return the normalised nickname
+  runner.expect(validateCalendar('@work', 'john.doe@company.com')).toBe('@work');
+  runner.expect(validateCalendar('work', 'john.doe@company.com')).toBe('@work');
+
+  // Invalid nickname / email throw
+  let nicknameError = '';
+  try { validateCalendar('@work-1', 'john.doe@company.com'); } catch (e) { nicknameError = e.message; }
+  runner.expect(nicknameError).toContain('nickname format');
+
+  let emailError = '';
+  try { validateCalendar('@work', 'not-an-email'); } catch (e) { emailError = e.message; }
+  runner.expect(emailError).toContain('calendar ID format');
 });
 
 runner.test('Calendar ID truncation works', (context) => {

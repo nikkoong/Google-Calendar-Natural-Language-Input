@@ -255,44 +255,204 @@
             margin-top: 2px;
         }
 
-        .quick-event-input {
-            width: 100%;
-            border: 1px solid #dadce0;
-            border-radius: 4px;
-            padding: 12px 16px;
-            font-size: 14px;
-            font-family: 'Google Sans', Roboto, Arial, sans-serif;
-            outline: none;
-            transition: border-color 0.2s ease, box-shadow 0.2s ease;
-            box-sizing: border-box;
+        /* Input with a highlight layer behind it. Both layers must share
+           exactly the same box and font metrics so the marks line up. */
+        .input-wrap {
+            position: relative;
             background: white;
+            border-radius: 8px;
+        }
+
+        .quick-event-input,
+        .input-highlights {
+            width: 100%;
+            box-sizing: border-box;
+            margin: 0;
+            border: 1px solid transparent;
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-family: 'Google Sans', Roboto, Arial, sans-serif;
+            font-size: 14px;
+            line-height: 20px;
+            letter-spacing: normal;
+            white-space: pre-wrap;
+            overflow-wrap: break-word;
+            word-break: normal;
+            min-height: 62px;
+        }
+
+        .quick-event-input {
+            position: relative;
+            z-index: 1;
+            display: block;
+            border-color: #dadce0;
+            background: transparent;
+            color: #202124;
+            outline: none;
             resize: none;
-            min-height: 60px;
-            max-height: 120px;
+            overflow-y: auto;
+            max-height: 160px;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .input-highlights {
+            position: absolute;
+            inset: 0;
+            z-index: 0;
+            color: transparent;
+            overflow: hidden;
+            pointer-events: none;
+        }
+
+        .input-highlights mark {
+            color: transparent;
+            border-radius: 3px;
+            /* stretch the tint without changing text width */
+            box-shadow: 0 0 0 1px var(--hl);
+            background: var(--hl);
         }
 
         .quick-event-input:focus {
-            border-color: #4285f4;
-            box-shadow: 0 0 0 1px #4285f4;
+            border-color: #1a73e8;
+            box-shadow: 0 0 0 1px #1a73e8;
         }
 
         .quick-event-input::placeholder {
-            color: #5f6368;
-            font-style: normal;
+            color: #80868b;
         }
 
-        .quick-event-help {
+        /* One colour per kind of token, shared by the highlight in the input
+           and the matching icon in the preview card. */
+        .hl-date, .hl-duration { --hl: #d2e3fc; }
+        .hl-recurrence { --hl: #e9d2fd; }
+        .hl-location { --hl: #ceead6; }
+        .hl-details { --hl: #feefc3; }
+        .hl-calendar { --hl: #cbf0f8; }
+
+        /* Live preview */
+        .preview {
+            margin-top: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 330px;
+            overflow-y: auto;
+        }
+
+        .preview-card {
+            border: 1px solid #e8eaed;
+            border-left: 3px solid #1a73e8;
+            border-radius: 8px;
+            padding: 8px 10px;
+            background: #f8fafd;
+        }
+
+        .preview-card.has-error {
+            border-left-color: #d93025;
+            background: #fef7f6;
+        }
+
+        .preview-title {
+            font-size: 14px;
+            font-weight: 500;
+            color: #202124;
+            margin-bottom: 4px;
+            overflow-wrap: anywhere;
+        }
+
+        .preview-muted {
+            color: #80868b;
+            font-weight: 400;
+        }
+
+        .preview-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            font-size: 12.5px;
+            line-height: 18px;
+            color: #3c4043;
+            overflow-wrap: anywhere;
+        }
+
+        .preview-icon {
+            flex: none;
+            width: 14px;
+            height: 14px;
+            margin-top: 2px;
+            fill: currentColor;
+        }
+
+        .preview-row-when .preview-icon { color: #1a73e8; }
+        .preview-row-recurrence .preview-icon { color: #8430ce; }
+        .preview-row-location .preview-icon { color: #188038; }
+        .preview-row-details .preview-icon { color: #b06000; }
+        .preview-row-calendar .preview-icon { color: #007b83; }
+        .preview-row-warning { color: #b06000; }
+        .preview-row-error { color: #d93025; }
+
+        .preview-clamp {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .preview-empty {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .preview-empty-label {
             font-size: 12px;
-            color: #5f6368;
-            margin-top: 8px;
-            line-height: 1.4;
+            color: #80868b;
+        }
+
+        .example-chip {
+            font-family: inherit;
+            font-size: 12px;
+            color: #3c4043;
+            background: #f1f3f4;
+            border: 1px solid transparent;
+            border-radius: 999px;
+            padding: 4px 10px;
+            cursor: pointer;
+            text-align: left;
+        }
+
+        .example-chip:hover {
+            background: #e8eaed;
+        }
+
+        .example-chip:focus-visible {
+            outline: 2px solid #1a73e8;
+            outline-offset: 1px;
         }
 
         .quick-event-actions {
             display: flex;
             gap: 8px;
-            margin-top: 4px;
+            margin-top: 12px;
             justify-content: flex-end;
+        }
+
+        .quick-event-status {
+            margin-right: auto;
+            align-self: center;
+            background: none;
+            border: none;
+            padding: 0;
+            font-family: inherit;
+            font-size: 12px;
+            color: #d93025;
+            cursor: pointer;
+            text-align: left;
+        }
+
+        .quick-event-status[hidden] {
+            display: none;
         }
 
         .quick-event-btn {
@@ -477,17 +637,21 @@
             </div>
         </div>
         
-        <textarea 
-            id="quick-event-input"
-            class="quick-event-input" 
-            placeholder="Lunch next Tuesday at 1"
-            aria-label="Enter event details in natural language"
-            autofocus
-        ></textarea>
-        
-        <div class="quick-event-help" id="quick-event-help-text">
-            <!-- Will be populated by JavaScript -->
+        <div class="input-wrap">
+            <div class="input-highlights" id="quick-event-highlights" aria-hidden="true"></div>
+            <textarea
+                id="quick-event-input"
+                class="quick-event-input"
+                placeholder="Lunch next Tuesday at 1"
+                aria-label="Enter event details in natural language"
+                aria-describedby="quick-event-preview"
+                rows="2"
+                spellcheck="false"
+                autofocus
+            ></textarea>
         </div>
+
+        <div class="preview" id="quick-event-preview" aria-live="polite"></div>
 
         <div class="error-message" id="error-message"></div>
         
@@ -497,11 +661,12 @@
         </div>
         
         <div class="quick-event-actions">
+            <button type="button" class="quick-event-status" id="quick-event-status" hidden></button>
             <button class="quick-event-btn quick-event-btn-secondary" id="quick-event-help">
                 Help
             </button>
             <button class="quick-event-btn quick-event-btn-primary" id="quick-event-create" disabled>
-                Create Event(s)
+                Add event
             </button>
             <button class="quick-event-btn quick-event-btn-settings" id="quick-event-settings" title="Calendar Settings">
                 ⚙️

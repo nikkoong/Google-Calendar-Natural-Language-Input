@@ -1,26 +1,63 @@
-import {createEventUrls} from './helpers.js'
+import {parseInput, buildEventUrl, describeWhen, describeRecurrence} from './parser.js'
 import {ChromeStorage} from './shared-utils.js'
 
 // UI Elements
 const input = document.getElementById('quick-event-input');
+const highlights = document.getElementById('quick-event-highlights');
+const preview = document.getElementById('quick-event-preview');
 const createBtn = document.getElementById('quick-event-create');
+const statusText = document.getElementById('quick-event-status');
 const helpBtn = document.getElementById('quick-event-help');
 const settingsBtn = document.getElementById('quick-event-settings');
 const loading = document.getElementById('loading');
 const errorMessage = document.getElementById('error-message');
 
-// Enable/disable create button based on input
-input.addEventListener('input', (e) => {
-  const hasText = e.target.value.trim().length > 0;
-  createBtn.disabled = !hasText;
+const EXAMPLES = [
+  'Lunch with Sam Friday 1pm l(Cafe Rio)',
+  'Gym every Mon and Wed 7am',
+  "Mom's birthday Nov 5 every year"
+];
+
+// Saved @nicknames, loaded once and refreshed when settings change.
+let savedCalendars = {};
+let currentEntries = [];
+
+async function loadCalendarsForPreview() {
+  try {
+    savedCalendars = await ChromeStorage.getSavedCalendars();
+  } catch {
+    savedCalendars = {};
+  }
+  renderPreview();
+}
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'sync' && changes.savedCalendars) {
+    savedCalendars = changes.savedCalendars.newValue || {};
+    renderPreview();
+  }
+});
+
+// Re-parse on every keystroke: parsing takes well under a millisecond.
+input.addEventListener('input', () => {
   hideError();
+  autoGrow();
+  renderPreview();
+});
+
+input.addEventListener('scroll', () => {
+  highlights.scrollTop = input.scrollTop;
 });
 
 // Handle Enter key to create events
 input.addEventListener('keydown', async (e) => {
-  if (e.key === 'Enter' && !createBtn.disabled) {
+  if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault();
-    await handleCreateEvents();
+    if (!createBtn.disabled) {
+      await handleCreateEvents();
+    } else {
+      showFirstError();
+    }
   }
 });
 
@@ -44,97 +81,177 @@ settingsBtn.addEventListener('click', (e) => {
   showSettings();
 });
 
-// Main event creation function
+function autoGrow() {
+  input.style.height = 'auto';
+  input.style.height = Math.min(input.scrollHeight + 2, 160) + 'px';
+  highlights.style.height = input.style.height;
+}
+
+// ---------------------------------------------------------------------------
+// Live preview
+// ---------------------------------------------------------------------------
+
+const ICONS = {
+  when: '<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.2 3.2.8-1.3-4.5-2.7V7z"/>',
+  recurrence: '<path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/>',
+  location: '<path d="M12 2a7 7 0 0 0-7 7c0 5.3 7 13 7 13s7-7.7 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/>',
+  details: '<path d="M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h10v2H4v-2z"/>',
+  calendar: '<path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V9h14v11z"/>',
+  warning: '<path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/>',
+  error: '<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>'
+};
+
+function icon(name) {
+  return `<svg class="preview-icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+}
+
+function escapeHTML(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#x27;');
+}
+
+function row(kind, html) {
+  return `<div class="preview-row preview-row-${kind}">${icon(kind)}<span>${html}</span></div>`;
+}
+
+function renderPreview() {
+  const text = input.value;
+  const now = new Date();
+  currentEntries = text.trim() ? parseInput(text, { now, calendars: savedCalendars }) : [];
+
+  renderHighlights(text, currentEntries);
+
+  if (currentEntries.length === 0) {
+    preview.innerHTML = `
+      <div class="preview-empty">
+        <span class="preview-empty-label">Try</span>
+        ${EXAMPLES.map(ex => `<button type="button" class="example-chip">${escapeHTML(ex)}</button>`).join('')}
+      </div>`;
+    preview.querySelectorAll('.example-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        input.value = chip.textContent;
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+        autoGrow();
+        renderPreview();
+      });
+    });
+  } else {
+    preview.innerHTML = currentEntries.map(entry => renderCard(entry, now)).join('');
+  }
+
+  const okCount = currentEntries.filter(entry => entry.ok).length;
+  const hasErrors = currentEntries.some(entry => !entry.ok);
+  const errorCount = currentEntries.length - okCount;
+  createBtn.disabled = okCount === 0 || hasErrors;
+  const total = currentEntries.length;
+  createBtn.textContent = total > 1 ? `Add ${total} events` : 'Add event';
+  if (hasErrors) {
+    statusText.textContent = errorCount === 1 ? '1 event needs fixing' : `${errorCount} events need fixing`;
+    statusText.hidden = false;
+  } else {
+    statusText.hidden = true;
+  }
+}
+
+function renderCard(entry, now) {
+  const event = entry.event;
+  if (!event) {
+    return `<div class="preview-card has-error">${row('error', escapeHTML(entry.error))}</div>`;
+  }
+
+  const title = event.title
+    ? `<div class="preview-title">${escapeHTML(event.title)}</div>`
+    : '<div class="preview-title preview-muted">(No title)</div>';
+
+  const rows = [row('when', escapeHTML(describeWhen(event, now)))];
+  if (event.recurrence) rows.push(row('recurrence', escapeHTML(describeRecurrence(event.recurrence))));
+  if (event.location) rows.push(row('location', escapeHTML(event.location)));
+  if (event.details) rows.push(row('details', `<span class="preview-clamp">${escapeHTML(event.details)}</span>`));
+  if (event.calendar) {
+    const label = entry.calendarId
+      ? `${escapeHTML(event.calendar)} <span class="preview-muted">${escapeHTML(entry.calendarId)}</span>`
+      : escapeHTML(event.calendar);
+    rows.push(row('calendar', label));
+  }
+  event.warnings
+    .filter(w => !(w.startsWith('No title') && event.title))
+    .forEach(w => rows.push(row('warning', escapeHTML(w))));
+  if (!entry.ok) rows.push(row('error', escapeHTML(entry.error)));
+
+  return `<div class="preview-card${entry.ok ? '' : ' has-error'}">${title}${rows.join('')}</div>`;
+}
+
+function showFirstError() {
+  preview.querySelector('.preview-card.has-error')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+statusText.addEventListener('click', showFirstError);
+
+// Mirror the textarea text behind it, wrapping recognised words in <mark>s.
+function renderHighlights(text, entries) {
+  const spans = [];
+  for (const entry of entries) {
+    if (!entry.event) continue;
+    for (const span of entry.event.spans) {
+      spans.push({ kind: span.kind, start: entry.offset + span.start, end: entry.offset + span.end });
+    }
+  }
+  spans.sort((a, b) => a.start - b.start);
+
+  let html = '';
+  let cursor = 0;
+  for (const span of spans) {
+    if (span.start < cursor) continue;
+    html += escapeHTML(text.slice(cursor, span.start));
+    html += `<mark class="hl-${span.kind}">${escapeHTML(text.slice(span.start, span.end))}</mark>`;
+    cursor = span.end;
+  }
+  html += escapeHTML(text.slice(cursor));
+  // A trailing newline needs a character after it to take up space.
+  highlights.innerHTML = html + '\u200b';
+  highlights.scrollTop = input.scrollTop;
+}
+
+// ---------------------------------------------------------------------------
+// Create
+// ---------------------------------------------------------------------------
+
 async function handleCreateEvents() {
-  const eventText = sanitizeInput(input.value);
-  if (!eventText) return;
+  const entries = parseInput(input.value, { now: new Date(), calendars: savedCalendars });
+  const failed = entries.filter(entry => !entry.ok);
+  if (entries.length === 0) return;
+  if (failed.length > 0) {
+    renderPreview();
+    return;
+  }
 
   try {
     showLoading();
     hideError();
 
-    // Get user's language preference and saved calendars
-    const storage = await chrome.storage.sync.get();
-    const lang = storage.lang || 'en';
-    const savedCalendars = storage.savedCalendars || {};
+    const urls = entries.map(entry => buildEventUrl(entry.event, { calendarId: entry.calendarId }));
+    urls.forEach(url => {
+      chrome.tabs.create({ url });
+    });
 
-    // Split events first, then process each individually
-    const events = eventText.split(';').map(e => e.trim()).filter(Boolean);
-    const finalUrls = [];
+    // Clear input and show success
+    input.value = '';
+    renderPreview();
 
-    for (const singleEventText of events) {
-      // Process calendar ID substitutions for this specific event
-      const { processedText, calendarId } = await processCalendarSubstitutions(singleEventText, savedCalendars);
-
-      // Generate event URLs for this specific event
-      const eventUrls = createEventUrls(processedText, lang);
-
-      if (eventUrls && eventUrls.length > 0) {
-        // Add calendar ID parameter if specified for this event
-        const urlsWithCalendar = eventUrls.map(url => {
-          if (calendarId) {
-            const urlObj = new URL(url);
-            urlObj.searchParams.set('src', calendarId);
-            return urlObj.toString();
-          }
-          return url;
-        });
-        
-        finalUrls.push(...urlsWithCalendar);
-      }
-    }
-
-    if (finalUrls.length > 0) {
-      // Create new tabs for each event
-      finalUrls.forEach(url => {
-        chrome.tabs.create({ url });
-      });
-
-      // Clear input and show success
-      input.value = '';
-      createBtn.disabled = true;
-      
-      // Close popup after short delay
-      setTimeout(() => {
-        window.close();
-      }, 500);
-
-    } else {
-      throw new Error('Could not generate events from the provided text');
-    }
-
+    // Close popup after short delay
+    setTimeout(() => {
+      window.close();
+    }, 500);
   } catch (error) {
     showError(`${error.message}. Please try a different format, like "Gym tomorrow 2pm"`);
   } finally {
     hideLoading();
   }
-}
-
-// Process calendar ID substitutions in event text
-async function processCalendarSubstitutions(eventText, savedCalendars) {
-  // Look for @nickname patterns in the text (alphanumeric only)
-  const calendarPattern = /@([a-zA-Z0-9]+)/g;
-  const matches = [...eventText.matchAll(calendarPattern)];
-  
-  if (matches.length === 0) {
-    return { processedText: eventText, calendarId: null };
-  }
-  
-  // Use the first calendar ID found in this specific event
-  const firstMatch = matches[0];
-  const nickname = '@' + firstMatch[1];
-  
-  // Check if this nickname exists in saved calendars
-  const calendarId = savedCalendars[nickname];
-  
-  if (!calendarId) {
-    throw new Error(`Calendar nickname "${nickname}" not found. Please add it in Settings.`);
-  }
-  
-  // Remove only the @nickname from this specific event text
-  const processedText = eventText.replace(new RegExp(`@${firstMatch[1]}\\b`, 'g'), '').trim();
-  
-  return { processedText, calendarId };
 }
 
 // Show loading state
@@ -147,9 +264,8 @@ function showLoading() {
 // Hide loading state
 function hideLoading() {
   loading.classList.remove('show');
-  const hasText = input.value.trim().length > 0;
-  createBtn.disabled = !hasText;
   helpBtn.disabled = false;
+  renderPreview();
 }
 
 // Show error message
@@ -215,7 +331,8 @@ function createHelpContainer() {
         <ul>
           <li>"tomorrow", "next week", "Friday"</li>
           <li>"2pm", "19:40", "2:30pm"</li>
-          <li>"10am to 5pm", "9am-10am"</li>
+          <li>"10am to 5pm", "9am-10am", "for 90 min", "for 2 hours"</li>
+          <li>No time = all-day event: "Offsite Jan 12", "Trip 9/1-9/10"</li>
         </ul>
       </div>
 
@@ -223,7 +340,8 @@ function createHelpContainer() {
         <h4>Recurrence Patterns:</h4>
         <ul>
           <li>"every day", "every week", "every month"</li>
-          <li>"every Monday", "every 2 weeks"</li>
+          <li>"every Monday", "every Mon and Wed", "every other Friday"</li>
+          <li>"every weekday", "every 2 weeks", "every year", "... daily"</li>
         </ul>
       </div>
 
@@ -635,3 +753,6 @@ function hideSettings() {
 document.addEventListener('DOMContentLoaded', () => {
   input.focus();
 });
+
+renderPreview();
+loadCalendarsForPreview();

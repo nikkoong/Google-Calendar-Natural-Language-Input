@@ -17,7 +17,6 @@
   "devDependencies": {
     "archiver": "^7.0.1",
     "chrono-node": "^2.7.5",
-    "dayjs": "^1.11.10",
     "nodemon": "^3.0.1",
     "rollup": "^4.12.1",
     "rollup-plugin-commonjs": "^10.1.0",

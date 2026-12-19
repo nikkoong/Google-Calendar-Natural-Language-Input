@@ -23,14 +23,16 @@ export const HELP_SECTIONS = [
     items: [
       '"tomorrow", "next week", "Friday"',
       '"2pm", "19:40", "2:30pm"',
-      '"10am to 5pm", "9am-10am"'
+      '"10am to 5pm", "9am-10am", "for 90 min", "for 2 hours"',
+      'No time = all-day event: "Offsite Jan 12", "Trip 9/1-9/10"'
     ]
   },
   {
     title: "Recurrence Patterns:",
     items: [
       '"every day", "every week", "every month"',
-      '"every Monday", "every 2 weeks"'
+      '"every Monday", "every Mon and Wed", "every other Friday"',
+      '"every weekday", "every 2 weeks", "every year", "... daily"'
     ]
   },
   {
