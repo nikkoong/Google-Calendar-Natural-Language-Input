@@ -19,8 +19,11 @@
   "commands": {
     "_execute_action": {
       "suggested_key": {
-        "default": "Ctrl+E",
-        "mac": "Command+E"
+        "default": "Ctrl+Shift+E",
+        "windows": "Ctrl+Shift+E",
+        "linux": "Ctrl+Shift+E",
+        "chromeos": "Ctrl+Shift+E",
+        "mac": "Command+Shift+E"
       }
     }
   },
@@ -38,23 +41,18 @@
         "https://calendar.google.com/*"
       ],
       "js": [
-        "shared-utils.js",
-        "help-content.js",
-        "content-helpers.js",
         "content.js"
       ],
       "css": [
         "content.css"
       ],
-      "run_at": "document_end"
+      "run_at": "document_idle"
     }
   ],
   "web_accessible_resources": [
     {
       "resources": [
-        "*.js",
-        "*.css",
-        "*.html"
+        "popup.html"
       ],
       "matches": [
         "https://calendar.google.com/*"

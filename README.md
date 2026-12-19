@@ -50,8 +50,8 @@ Quick Add was a Google Calendar feature that enabled creating calendar events fr
 3. Returns a Google Calendar URL for adding the event to your calendar.
 
 The extension can be used in multiple ways:
-- **Popup Interface**: Click the extension icon or press `CMD/Ctrl + E` to open the popup and enter event details
-- **Quick Add Button**: Enable the Quick Add button in settings to add a button next to Google Calendar's Create button for quick access
+- **Popup Interface**: Click the extension icon or press the keyboard shortcut (`⌘⇧E` on Mac, `Ctrl+Shift+E` elsewhere; change it under Settings → Keyboard shortcut) to open the popup and enter event details
+- **Quick Add Button**: Enable it in Settings to show a "Quick add" button in the bottom-right corner of Google Calendar, which opens the same window as a panel
 - **Calendar Settings**: Set up calendar nicknames (like @work, @personal) for easy event targeting
 
 ### Extension Settings
@@ -60,7 +60,7 @@ The extension popup includes a settings menu where you can:
 - **Manage Calendar Nicknames**: Set up shortcuts like @work or @personal to quickly target specific calendars
 
 Changes that were made to Max's original Chrome Extension:
-1. `CMD/Ctrl + E` to trigger text entry popup (for natural language calendar event entry)
+1. A keyboard shortcut to trigger the text entry popup (for natural language calendar event entry)
 2. The textbox is autofocused when the popup is opened
 3. Press `Enter` to create a calendar event
 4. Prettied up the error messages

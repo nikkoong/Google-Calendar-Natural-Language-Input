@@ -37,13 +37,13 @@ jobs:
       - name: Build and check committed extension files are up to date
         run: npm run check:built
 
-      - name: Unit tests (parser, settings helpers, built bundles)
-        run: npm run test:all
+      - name: Unit tests (parser and settings helpers)
+        run: npm test
 
       - name: Install Chromium for end-to-end tests
         run: npx playwright install --with-deps chromium
 
-      - name: End-to-end tests (real extension in Chromium)
+      - name: End-to-end tests (real extension in Chromium, incl. the Calendar button)
         run: npm run test:e2e
 
       - name: Upload end-to-end screenshots

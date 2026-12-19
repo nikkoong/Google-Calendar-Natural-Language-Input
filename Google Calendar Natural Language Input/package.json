@@ -5,8 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "node tests/run-tests.js",
-    "test:built": "node tests/built-files.test.cjs",
-    "test:all": "npm test && npm run test:built",
+    "test:all": "npm test && npm run build && npm run test:e2e",
     "test:watch": "nodemon --watch src --watch tests --exec \"npm test\"",
     "build": "rollup -c rollup.config.improved.mjs",
     "watch": "rollup -c rollup.config.improved.mjs --watch",

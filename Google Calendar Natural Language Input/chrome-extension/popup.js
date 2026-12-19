@@ -3480,6 +3480,119 @@
 	const settingsBtn = document.getElementById('quick-event-settings');
 	const loading = document.getElementById('loading');
 	const errorMessage = document.getElementById('error-message');
+	const shortcutLabel = document.getElementById('quick-event-shortcut');
+
+	// ---------------------------------------------------------------------------
+	// Embedded mode: inside Google Calendar this page runs in an iframe opened by
+	// the content script's "Quick add" button. It talks to that page with
+	// postMessage instead of closing a popup window.
+	// ---------------------------------------------------------------------------
+
+	const params = new URLSearchParams(location.search);
+	const EMBEDDED = params.has('embed') && window.parent !== window;
+	const HOST_ORIGIN = 'https://calendar.google.com';
+
+	function setTheme(theme) {
+	  if (theme === 'dark' || theme === 'light') document.documentElement.dataset.theme = theme;
+	}
+
+	function postToHost(type, extra = {}) {
+	  if (EMBEDDED) window.parent.postMessage({ source: 'gcal-nl-panel', type, ...extra }, HOST_ORIGIN);
+	}
+
+	if (EMBEDDED) {
+	  document.documentElement.classList.add('embedded');
+	  setTheme(params.get('theme'));
+
+	  // Let the host size the iframe to fit whatever view is showing.
+	  new ResizeObserver(() => {
+	    postToHost('resize', { height: document.body.getBoundingClientRect().height });
+	  }).observe(document.body);
+
+	  window.addEventListener('message', (event) => {
+	    if (event.source !== window.parent || event.origin !== HOST_ORIGIN) return;
+	    const msg = event.data;
+	    if (!msg || msg.source !== 'gcal-nl-host') return;
+	    if (msg.type === 'focus') {
+	      hideHelp();
+	      hideSettings();
+	      input.focus();
+	    }
+	    if (msg.type === 'theme') setTheme(msg.theme);
+	  });
+
+	  document.addEventListener('keydown', (e) => {
+	    if (e.key === 'Escape') {
+	      e.preventDefault();
+	      postToHost('close');
+	    }
+	  });
+	}
+
+	// ---------------------------------------------------------------------------
+	// Keyboard shortcut. Chrome owns extension shortcuts: extensions can read
+	// them but only the user can change them, at chrome://extensions/shortcuts.
+	// ---------------------------------------------------------------------------
+
+	async function getShortcut() {
+	  try {
+	    const commands = await chrome.commands.getAll();
+	    const action = commands.find(c => c.name === '_execute_action');
+	    return action?.shortcut || '';
+	  } catch {
+	    return '';
+	  }
+	}
+
+	// "Alt+Shift+C" -> separate keys; Mac returns symbols like "⌘E" or "⇧⌘K".
+	function shortcutKeys(shortcut) {
+	  if (shortcut.includes('+')) return shortcut.split('+');
+	  const keys = [];
+	  for (const ch of shortcut) {
+	    if ('⌘⌥⇧⌃'.includes(ch)) keys.push(ch);
+	    else if (keys.length && !'⌘⌥⇧⌃'.includes(keys[keys.length - 1])) keys[keys.length - 1] += ch;
+	    else keys.push(ch);
+	  }
+	  return keys;
+	}
+
+	function renderShortcut(el, shortcut) {
+	  el.replaceChildren();
+	  if (!shortcut) {
+	    el.textContent = 'No shortcut set';
+	    el.classList.add('shortcut-missing');
+	    return;
+	  }
+	  el.classList.remove('shortcut-missing');
+	  for (const key of shortcutKeys(shortcut)) {
+	    const kbd = document.createElement('kbd');
+	    kbd.textContent = key;
+	    el.appendChild(kbd);
+	  }
+	}
+
+	function openShortcutSettings() {
+	  chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
+	  if (!EMBEDDED) window.close();
+	}
+
+	async function loadShortcutLabel() {
+	  const shortcut = await getShortcut();
+	  shortcutLabel.replaceChildren();
+	  if (shortcut) {
+	    const keys = document.createElement('span');
+	    keys.className = 'shortcut-keys';
+	    renderShortcut(keys, shortcut);
+	    shortcutLabel.append('Open anywhere with ', keys);
+	  } else {
+	    const link = document.createElement('button');
+	    link.type = 'button';
+	    link.className = 'link-btn';
+	    link.textContent = 'Set a keyboard shortcut';
+	    link.addEventListener('click', openShortcutSettings);
+	    shortcutLabel.append(link);
+	  }
+	}
 
 	const EXAMPLES = [
 	  'Lunch with Sam Friday 1pm l(Cafe Rio)',
@@ -3712,10 +3825,15 @@
 	    input.value = '';
 	    renderPreview();
 
-	    // Close popup after short delay
-	    setTimeout(() => {
-	      window.close();
-	    }, 500);
+	    if (EMBEDDED) {
+	      // Inside Google Calendar: hand back to the page instead of closing.
+	      postToHost('created');
+	    } else {
+	      // Close popup after short delay
+	      setTimeout(() => {
+	        window.close();
+	      }, 500);
+	    }
 	  } catch (error) {
 	    showError(`${error.message}. Please try a different format, like "Gym tomorrow 2pm"`);
 	  } finally {
@@ -3827,7 +3945,7 @@
       <div class="help-section">
         <h4>Tips:</h4>
         <ul>
-          <li>If the extension doesn't work for you, go to chrome://extensions/shortcuts to see what other extensions are using the (Command/Control+E) shortcut, and change them to something else.</li>
+          <li>To change the keyboard shortcut that opens this window, go to Settings (⚙️) → Keyboard shortcut.</li>
         </ul>
       </div>
     </div>
@@ -3872,6 +3990,8 @@
 	  
 	  // Load and display Quick Add button preference
 	  await loadQuickAddButtonPreference();
+
+	  renderShortcut(document.querySelector('#shortcut-current'), await getShortcut());
 	}
 
 	// Create settings container
@@ -3886,15 +4006,27 @@
     </div>
     
     <div class="settings-section">
+      <h4 class="settings-section-title">Keyboard shortcut</h4>
+      <div class="shortcut-row">
+        <span class="shortcut-keys" id="shortcut-current"></span>
+        <button class="quick-event-btn quick-event-btn-secondary" id="shortcut-change">Change</button>
+      </div>
+      <p class="settings-description settings-description-flush">
+        Opens this window from any tab. Chrome manages extension shortcuts, so
+        <strong>Change</strong> opens Chrome's shortcuts page: find this extension
+        and click the pencil next to "Activate the extension".
+      </p>
+    </div>
+
+    <div class="settings-section">
       <h4 class="settings-section-title">Quick Add Button</h4>
       <div class="settings-option">
         <label class="toggle-container">
           <input type="checkbox" id="quick-add-toggle" class="toggle-input">
-          <span class="toggle-slider"></span>
           <span class="toggle-label">Show Quick Add button on Google Calendar</span>
         </label>
         <p class="settings-description">
-          When enabled, shows a "Quick Add" button next to Google Calendar's Create button for faster event creation.
+          Shows a "Quick add" button in the bottom-right corner of Google Calendar that opens this window.
         </p>
       </div>
     </div>
@@ -3940,6 +4072,8 @@
 	  const nicknameInput = container.querySelector('#new-nickname');
 	  const calendarIdInput = container.querySelector('#new-calendar-id');
 	  const quickAddToggle = container.querySelector('#quick-add-toggle');
+
+	  container.querySelector('#shortcut-change').addEventListener('click', openShortcutSettings);
 	  
 	  // Back button
 	  backBtn.addEventListener('click', () => {
@@ -3949,21 +4083,8 @@
 	  // Quick Add button toggle
 	  quickAddToggle.addEventListener('change', async (e) => {
 	    try {
+	      // Open Google Calendar tabs pick this up through chrome.storage.onChanged.
 	      await ChromeStorage.setQuickAddButtonVisible(e.target.checked);
-	      
-	      // Send message to content script to update button visibility
-	      try {
-	        const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-	        if (tab && tab.url.includes('calendar.google.com')) {
-	          await chrome.tabs.sendMessage(tab.id, {
-	            action: 'toggleQuickAddButton',
-	            visible: e.target.checked
-	          });
-	        }
-	      } catch (tabError) {
-	        console.log('Could not send message to content script:', tabError.message);
-	        // Not a critical error - the toggle will still work on next page load
-	      }
 	    } catch (error) {
 	      console.error('Error saving Quick Add button preference:', error);
 	      // Revert the toggle if save failed
@@ -4225,5 +4346,6 @@
 
 	renderPreview();
 	loadCalendarsForPreview();
+	loadShortcutLabel();
 
 })();

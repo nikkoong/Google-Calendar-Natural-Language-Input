@@ -3,6 +3,109 @@
 <head>
     <meta charset="utf-8">
     <style>
+        :root {
+            color-scheme: light;
+            --bg: #ffffff;
+            --text-strong: #1f1f1f;
+            --text: #3c4043;
+            --text-2: #5f6368;
+            --text-3: #80868b;
+            --border: #dadce0;
+            --divider: #f0f0f0;
+            --hover: #f1f4f8;
+            --row-alt: #fafafa;
+            --chip: #f1f3f4;
+            --card: #f8fafd;
+            --card-border: #e3e7ec;
+            --primary: #0b57d0;
+            --primary-hover: #0842a0;
+            --primary-bg: #e8f0fe;
+            --on-primary: #ffffff;
+            --knob: #ffffff;
+            --danger: #d93025;
+            --danger-hover: #b3261e;
+            --danger-bg: #fce8e6;
+            --warning: #b06000;
+            --c-recur: #8430ce;
+            --c-loc: #188038;
+            --c-cal: #007b83;
+            --hl-date: #d3e3fd;
+            --hl-recur: #ead8fb;
+            --hl-loc: #ceead6;
+            --hl-details: #feefc3;
+            --hl-cal: #cbf0f8;
+        }
+
+        /* Dark: follows the OS in the toolbar popup; inside Google Calendar the
+           page passes Calendar's own theme as data-theme. */
+        :root[data-theme='dark'] {
+            color-scheme: dark;
+            --bg: #1f1f1f;
+            --text-strong: #e3e3e3;
+            --text: #c4c7c5;
+            --text-2: #a8abaf;
+            --text-3: #8e918f;
+            --border: #444746;
+            --divider: #333537;
+            --hover: #2d2f31;
+            --row-alt: #252628;
+            --chip: #2d2f31;
+            --card: #28292a;
+            --card-border: #3c3d3f;
+            --primary: #a8c7fa;
+            --primary-hover: #d3e3fd;
+            --primary-bg: #0f2a52;
+            --on-primary: #062e6f;
+            --knob: #e3e3e3;
+            --danger: #f2b8b5;
+            --danger-hover: #f9dedc;
+            --danger-bg: #3c1e1d;
+            --warning: #fdd663;
+            --c-recur: #d7aefb;
+            --c-loc: #81c995;
+            --c-cal: #78d9ec;
+            --hl-date: rgba(168, 199, 250, 0.28);
+            --hl-recur: rgba(215, 174, 251, 0.28);
+            --hl-loc: rgba(129, 201, 149, 0.28);
+            --hl-details: rgba(253, 214, 99, 0.25);
+            --hl-cal: rgba(120, 217, 236, 0.25);
+        }
+
+        @media (prefers-color-scheme: dark) {
+:root:not([data-theme='light']) {
+            color-scheme: dark;
+            --bg: #1f1f1f;
+            --text-strong: #e3e3e3;
+            --text: #c4c7c5;
+            --text-2: #a8abaf;
+            --text-3: #8e918f;
+            --border: #444746;
+            --divider: #333537;
+            --hover: #2d2f31;
+            --row-alt: #252628;
+            --chip: #2d2f31;
+            --card: #28292a;
+            --card-border: #3c3d3f;
+            --primary: #a8c7fa;
+            --primary-hover: #d3e3fd;
+            --primary-bg: #0f2a52;
+            --on-primary: #062e6f;
+            --knob: #e3e3e3;
+            --danger: #f2b8b5;
+            --danger-hover: #f9dedc;
+            --danger-bg: #3c1e1d;
+            --warning: #fdd663;
+            --c-recur: #d7aefb;
+            --c-loc: #81c995;
+            --c-cal: #78d9ec;
+            --hl-date: rgba(168, 199, 250, 0.28);
+            --hl-recur: rgba(215, 174, 251, 0.28);
+            --hl-loc: rgba(129, 201, 149, 0.28);
+            --hl-details: rgba(253, 214, 99, 0.25);
+            --hl-cal: rgba(120, 217, 236, 0.25);
+        }
+        }
+
         body {
             width: 380px;
             max-height: 600px;
@@ -10,7 +113,8 @@
             margin: 0;
             padding: 0;
             font-family: 'Google Sans', Roboto, Arial, sans-serif;
-            background: white;
+            background: var(--bg);
+            color: var(--text);
             box-sizing: border-box;
             overflow-y: auto;
         }
@@ -36,21 +140,21 @@
             justify-content: space-between;
             margin-bottom: 16px;
             padding-bottom: 12px;
-            border-bottom: 1px solid #dadce0;
+            border-bottom: 1px solid var(--border);
         }
 
         .settings-title {
             font-size: 16px;
             font-weight: 500;
-            color: #3c4043;
+            color: var(--text);
             margin: 0;
         }
 
         .settings-back-btn {
             background: transparent;
-            color: #5f6368;
-            border: 1px solid #dadce0;
-            border-radius: 4px;
+            color: var(--text-2);
+            border: 1px solid var(--border);
+            border-radius: 18px;
             padding: 6px 12px;
             font-size: 14px;
             cursor: pointer;
@@ -58,7 +162,7 @@
         }
 
         .settings-back-btn:hover {
-            background: #f8f9fa;
+            background: var(--hover);
         }
 
         .calendar-table-container {
@@ -73,33 +177,33 @@
         }
 
         .calendar-table th {
-            background: #f8f9fa;
-            color: #3c4043;
+            background: var(--hover);
+            color: var(--text);
             font-weight: 500;
             padding: 12px 8px;
             text-align: left;
-            border: 1px solid #dadce0;
+            border: 1px solid var(--border);
             position: sticky;
             top: 0;
         }
 
         .calendar-table td {
             padding: 8px;
-            border: 1px solid #dadce0;
+            border: 1px solid var(--border);
             vertical-align: middle;
         }
 
         .calendar-table tr:nth-child(even) {
-            background: #fafafa;
+            background: var(--row-alt);
         }
 
         .add-row {
-            background: #e8f0fe !important;
+            background: var(--primary-bg) !important;
         }
 
         .nickname-input, .calendar-id-input {
             width: 100%;
-            border: 1px solid #dadce0;
+            border: 1px solid var(--border);
             border-radius: 4px;
             padding: 6px 8px;
             font-size: 13px;
@@ -109,19 +213,19 @@
         }
 
         .nickname-input:focus, .calendar-id-input:focus {
-            border-color: #4285f4;
-            box-shadow: 0 0 0 1px #4285f4;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 1px var(--primary);
         }
 
         .nickname-cell {
             font-weight: 500;
-            color: #1a73e8;
+            color: var(--primary);
         }
 
         .calendar-id-cell {
             font-family: 'Courier New', monospace;
             font-size: 12px;
-            color: #5f6368;
+            color: var(--text-2);
             max-width: 150px;
             word-break: break-all;
         }
@@ -138,28 +242,28 @@
         }
 
         .save-btn {
-            background: #4285f4;
-            color: white;
+            background: var(--primary);
+            color: var(--on-primary);
         }
 
         .save-btn:hover {
-            background: #3367d6;
+            background: var(--primary-hover);
         }
 
         .remove-btn {
-            background: #d93025;
-            color: white;
+            background: var(--danger);
+            color: var(--on-primary);
         }
 
         .remove-btn:hover {
-            background: #b52d20;
+            background: var(--danger-hover);
         }
 
         /* Settings sections */
         .settings-section {
             margin-bottom: 24px;
             padding-bottom: 16px;
-            border-bottom: 1px solid #f0f0f0;
+            border-bottom: 1px solid var(--divider);
         }
 
         .settings-section:last-child {
@@ -169,7 +273,7 @@
         .settings-section-title {
             font-size: 14px;
             font-weight: 500;
-            color: #3c4043;
+            color: var(--text);
             margin: 0 0 12px 0;
         }
 
@@ -192,14 +296,14 @@
             width: 44px;
             height: 24px;
             border-radius: 12px;
-            background: #dadce0;
+            background: var(--border);
             position: relative;
             cursor: pointer;
             transition: background-color 0.3s ease;
         }
 
         .toggle-input:checked {
-            background: #4285f4;
+            background: var(--primary);
         }
 
         .toggle-input::before {
@@ -208,7 +312,7 @@
             width: 20px;
             height: 20px;
             border-radius: 50%;
-            background: white;
+            background: var(--knob);
             top: 2px;
             left: 2px;
             transition: transform 0.3s ease;
@@ -221,13 +325,13 @@
 
         .toggle-label {
             font-size: 14px;
-            color: #3c4043;
+            color: var(--text);
             font-weight: 400;
         }
 
         .settings-description {
             font-size: 12px;
-            color: #5f6368;
+            color: var(--text-2);
             line-height: 1.4;
             margin: 0;
             margin-left: 56px;
@@ -244,13 +348,75 @@
         .quick-event-title {
             font-size: 16px;
             font-weight: 500;
-            color: #3c4043;
+            color: var(--text);
             margin: 0;
+        }
+
+        /* Embedded in Google Calendar: the host panel provides the frame. */
+        .embedded body {
+            width: auto;
+            max-height: none;
+            overflow: visible;
+        }
+
+        .shortcut-keys {
+            display: inline-flex;
+            gap: 3px;
+            vertical-align: middle;
+        }
+
+        .shortcut-keys kbd {
+            font-family: inherit;
+            font-size: 11px;
+            line-height: 16px;
+            min-width: 10px;
+            padding: 0 5px;
+            text-align: center;
+            color: var(--text);
+            background: var(--chip);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+        }
+
+        .shortcut-missing {
+            font-size: 13px;
+            color: var(--warning);
+        }
+
+        .shortcut-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 8px;
+        }
+
+        .shortcut-row .shortcut-keys kbd {
+            font-size: 13px;
+            line-height: 22px;
+            padding: 0 8px;
+        }
+
+        .settings-description.settings-description-flush {
+            margin-left: 0;
+        }
+
+        .link-btn {
+            background: none;
+            border: none;
+            padding: 0;
+            font: inherit;
+            color: var(--primary);
+            cursor: pointer;
+        }
+
+        .link-btn:hover {
+            text-decoration: underline;
         }
 
         .quick-event-subtitle {
             font-size: 12px;
-            color: #5f6368;
+            color: var(--text-2);
             margin: 0;
             margin-top: 2px;
         }
@@ -259,7 +425,7 @@
            exactly the same box and font metrics so the marks line up. */
         .input-wrap {
             position: relative;
-            background: white;
+            background: var(--bg);
             border-radius: 8px;
         }
 
@@ -285,9 +451,9 @@
             position: relative;
             z-index: 1;
             display: block;
-            border-color: #dadce0;
+            border-color: var(--border);
             background: transparent;
-            color: #202124;
+            color: var(--text-strong);
             outline: none;
             resize: none;
             overflow-y: auto;
@@ -313,21 +479,21 @@
         }
 
         .quick-event-input:focus {
-            border-color: #1a73e8;
-            box-shadow: 0 0 0 1px #1a73e8;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 1px var(--primary);
         }
 
         .quick-event-input::placeholder {
-            color: #80868b;
+            color: var(--text-3);
         }
 
         /* One colour per kind of token, shared by the highlight in the input
            and the matching icon in the preview card. */
-        .hl-date, .hl-duration { --hl: #d2e3fc; }
-        .hl-recurrence { --hl: #e9d2fd; }
-        .hl-location { --hl: #ceead6; }
-        .hl-details { --hl: #feefc3; }
-        .hl-calendar { --hl: #cbf0f8; }
+        .hl-date, .hl-duration { --hl: var(--hl-date); }
+        .hl-recurrence { --hl: var(--hl-recur); }
+        .hl-location { --hl: var(--hl-loc); }
+        .hl-details { --hl: var(--hl-details); }
+        .hl-calendar { --hl: var(--hl-cal); }
 
         /* Live preview */
         .preview {
@@ -340,28 +506,28 @@
         }
 
         .preview-card {
-            border: 1px solid #e8eaed;
-            border-left: 3px solid #1a73e8;
+            border: 1px solid var(--card-border);
+            border-left: 3px solid var(--primary);
             border-radius: 8px;
             padding: 8px 10px;
-            background: #f8fafd;
+            background: var(--card);
         }
 
         .preview-card.has-error {
-            border-left-color: #d93025;
-            background: #fef7f6;
+            border-left-color: var(--danger);
+            background: var(--danger-bg);
         }
 
         .preview-title {
             font-size: 14px;
             font-weight: 500;
-            color: #202124;
+            color: var(--text-strong);
             margin-bottom: 4px;
             overflow-wrap: anywhere;
         }
 
         .preview-muted {
-            color: #80868b;
+            color: var(--text-3);
             font-weight: 400;
         }
 
@@ -371,7 +537,7 @@
             gap: 8px;
             font-size: 12.5px;
             line-height: 18px;
-            color: #3c4043;
+            color: var(--text);
             overflow-wrap: anywhere;
         }
 
@@ -383,13 +549,13 @@
             fill: currentColor;
         }
 
-        .preview-row-when .preview-icon { color: #1a73e8; }
-        .preview-row-recurrence .preview-icon { color: #8430ce; }
-        .preview-row-location .preview-icon { color: #188038; }
-        .preview-row-details .preview-icon { color: #b06000; }
-        .preview-row-calendar .preview-icon { color: #007b83; }
-        .preview-row-warning { color: #b06000; }
-        .preview-row-error { color: #d93025; }
+        .preview-row-when .preview-icon { color: var(--primary); }
+        .preview-row-recurrence .preview-icon { color: var(--c-recur); }
+        .preview-row-location .preview-icon { color: var(--c-loc); }
+        .preview-row-details .preview-icon { color: var(--warning); }
+        .preview-row-calendar .preview-icon { color: var(--c-cal); }
+        .preview-row-warning { color: var(--warning); }
+        .preview-row-error { color: var(--danger); }
 
         .preview-clamp {
             display: -webkit-box;
@@ -407,14 +573,14 @@
 
         .preview-empty-label {
             font-size: 12px;
-            color: #80868b;
+            color: var(--text-3);
         }
 
         .example-chip {
             font-family: inherit;
             font-size: 12px;
-            color: #3c4043;
-            background: #f1f3f4;
+            color: var(--text);
+            background: var(--chip);
             border: 1px solid transparent;
             border-radius: 999px;
             padding: 4px 10px;
@@ -423,11 +589,11 @@
         }
 
         .example-chip:hover {
-            background: #e8eaed;
+            background: var(--card-border);
         }
 
         .example-chip:focus-visible {
-            outline: 2px solid #1a73e8;
+            outline: 2px solid var(--primary);
             outline-offset: 1px;
         }
 
@@ -446,7 +612,7 @@
             padding: 0;
             font-family: inherit;
             font-size: 12px;
-            color: #d93025;
+            color: var(--danger);
             cursor: pointer;
             text-align: left;
         }
@@ -456,8 +622,8 @@
         }
 
         .quick-event-btn {
-            padding: 8px 16px;
-            border-radius: 4px;
+            padding: 8px 18px;
+            border-radius: 18px;
             font-size: 14px;
             font-weight: 500;
             cursor: pointer;
@@ -467,38 +633,39 @@
         }
 
         .quick-event-btn-primary {
-            background: #4285f4;
-            color: white;
+            background: var(--primary);
+            color: var(--on-primary);
         }
 
         .quick-event-btn-primary:hover {
-            background: #3367d6;
+            background: var(--primary-hover);
             box-shadow: 0 1px 3px rgba(0,0,0,0.2);
         }
 
         .quick-event-btn-primary:disabled {
-            background: #dadce0;
-            color: #5f6368;
+            background: var(--border);
+            color: var(--text-2);
             cursor: not-allowed;
         }
 
         .quick-event-btn-secondary {
             background: transparent;
-            color: #5f6368;
-            border: 1px solid #dadce0;
+            color: var(--text-2);
+            border: 1px solid var(--border);
         }
 
         .quick-event-btn-secondary:hover {
-            background: #f8f9fa;
+            background: var(--hover);
         }
 
         .quick-event-btn-settings {
             background: transparent;
-            color: #5f6368;
-            border: 1px solid #dadce0;
+            color: var(--text-2);
+            border: 1px solid var(--border);
             width: 36px;
             height: 36px;
             padding: 6px;
+            border-radius: 50%;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -506,14 +673,14 @@
         }
 
         .quick-event-btn-settings:hover {
-            background: #f8f9fa;
+            background: var(--hover);
         }
 
         .quick-event-loading {
             display: none;
             align-items: center;
             gap: 8px;
-            color: #5f6368;
+            color: var(--text-2);
             font-size: 14px;
             margin-top: 12px;
         }
@@ -525,8 +692,8 @@
         .quick-event-spinner {
             width: 16px;
             height: 16px;
-            border: 2px solid #dadce0;
-            border-top: 2px solid #4285f4;
+            border: 2px solid var(--border);
+            border-top: 2px solid var(--primary);
             border-radius: 50%;
             animation: spin 0.8s linear infinite;
         }
@@ -537,14 +704,14 @@
         }
 
         .error-message {
-            color: #d93025;
+            color: var(--danger);
             font-size: 12px;
             margin-top: 8px;
             margin-bottom: 8px;
             padding: 8px 12px;
-            background: #fce8e6;
+            background: var(--danger-bg);
             border-radius: 4px;
-            border-left: 4px solid #d93025;
+            border-left: 4px solid var(--danger);
             line-height: 1.4;
             word-wrap: break-word;
             display: none;
@@ -569,21 +736,21 @@
             justify-content: space-between;
             margin-bottom: 16px;
             padding-bottom: 12px;
-            border-bottom: 1px solid #dadce0;
+            border-bottom: 1px solid var(--border);
         }
 
         .help-title {
             font-size: 16px;
             font-weight: 500;
-            color: #3c4043;
+            color: var(--text);
             margin: 0;
         }
 
         .help-back-btn {
             background: transparent;
-            color: #5f6368;
-            border: 1px solid #dadce0;
-            border-radius: 4px;
+            color: var(--text-2);
+            border: 1px solid var(--border);
+            border-radius: 18px;
             padding: 6px 12px;
             font-size: 14px;
             cursor: pointer;
@@ -591,7 +758,7 @@
         }
 
         .help-back-btn:hover {
-            background: #f8f9fa;
+            background: var(--hover);
         }
 
         .help-content {
@@ -604,7 +771,7 @@
         }
 
         .help-section h4 {
-            color: #3c4043;
+            color: var(--text);
             font-size: 14px;
             font-weight: 500;
             margin: 0 0 8px 0;
@@ -616,14 +783,14 @@
         }
 
         .help-section li {
-            color: #5f6368;
+            color: var(--text-2);
             font-size: 13px;
             line-height: 1.5;
             margin-bottom: 4px;
         }
 
         .help-section li strong {
-            color: #3c4043;
+            color: var(--text);
             font-weight: 500;
         }
     </style>
@@ -633,7 +800,7 @@
         <div class="quick-event-header">
             <div>
                 <h3 class="quick-event-title">Quick Add Event</h3>
-                <p class="quick-event-subtitle">Google Calendar Natural Language Input (⌘+E)</p>
+                <p class="quick-event-subtitle" id="quick-event-shortcut"></p>
             </div>
         </div>
         

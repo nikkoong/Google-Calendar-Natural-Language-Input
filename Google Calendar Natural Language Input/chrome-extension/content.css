@@ -1,628 +1,134 @@
-/* Google Calendar Natural Language Input - Content Script Styles */
+/* Floating "Quick add" button on Google Calendar.
+   Styled after Calendar's own Material 3 floating buttons: a raised surface
+   pill with a coloured icon. Everything is scoped under #gcal-nl-quick-add so
+   none of it can leak into Calendar's own UI. */
 
-.quick-event-extension {
+#gcal-nl-quick-add {
+  --gnl-surface: #ffffff;
+  --gnl-surface-hover: #f2f6fc;
+  --gnl-text: #1f1f1f;
+  --gnl-icon: #0b57d0;
+  --gnl-focus: #0b57d0;
+  --gnl-shadow: 0 1px 3px rgba(60, 64, 67, 0.3), 0 4px 8px 3px rgba(60, 64, 67, 0.15);
+  --gnl-shadow-hover: 0 2px 3px rgba(60, 64, 67, 0.3), 0 6px 10px 4px rgba(60, 64, 67, 0.15);
+
+  position: fixed;
+  right: 80px; /* clear of Calendar's right-hand side panel strip */
+  bottom: 24px;
+  z-index: 2000;
   font-family: 'Google Sans', Roboto, Arial, sans-serif;
 }
 
-/* Quick Add button styles - Fallback only (most styles are applied inline) */
-.quick-add-button {
-  font-family: 'Google Sans', Roboto, Arial, sans-serif !important;
-  user-select: none !important;
-  white-space: nowrap !important;
-  margin-top: 8px !important; /* Ensure consistent gap between create and quick add buttons */
+#gcal-nl-quick-add[data-theme='dark'] {
+  --gnl-surface: #2d2f31;
+  --gnl-surface-hover: #37393b;
+  --gnl-text: #e3e3e3;
+  --gnl-icon: #a8c7fa;
+  --gnl-focus: #a8c7fa;
+  --gnl-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 4px 8px 3px rgba(0, 0, 0, 0.3);
+  --gnl-shadow-hover: 0 2px 3px rgba(0, 0, 0, 0.5), 0 6px 10px 4px rgba(0, 0, 0, 0.3);
 }
 
-.quick-add-button:focus {
-  outline: none !important;
-  box-shadow: 0 0 0 2px rgba(66,133,244,.3) !important;
+#gcal-nl-quick-add .gcal-nl-fab {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 20px 0 16px;
+  border-radius: 16px;
+  background: var(--gnl-surface);
+  color: var(--gnl-text);
+  box-shadow: var(--gnl-shadow);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  line-height: 20px;
+  cursor: pointer;
+  user-select: none;
+  transition: box-shadow 0.15s ease, background-color 0.15s ease;
 }
 
-/* Ensure button container has proper layout */
-.quick-add-button[data-quick-add-active="true"] {
-  flex-shrink: 0 !important;
+#gcal-nl-quick-add .gcal-nl-fab svg {
+  fill: var(--gnl-icon);
+  flex: none;
 }
 
-/* Quick Event Input Container */
-.quick-event-input-container {
+#gcal-nl-quick-add .gcal-nl-fab:hover {
+  background: var(--gnl-surface-hover);
+  box-shadow: var(--gnl-shadow-hover);
+}
+
+#gcal-nl-quick-add .gcal-nl-fab:focus-visible {
+  outline: 2px solid var(--gnl-focus);
+  outline-offset: 2px;
+}
+
+#gcal-nl-quick-add.is-open .gcal-nl-fab {
+  background: var(--gnl-surface-hover);
+}
+
+/* On narrow windows, show just the icon. */
+@media (max-width: 720px) {
+  #gcal-nl-quick-add {
+    right: 16px;
+    bottom: 16px;
+  }
+
+  #gcal-nl-quick-add .gcal-nl-fab {
+    width: 48px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  #gcal-nl-quick-add .gcal-nl-fab-label {
+    display: none;
+  }
+}
+
+/* Panel: the extension popup, shown in an iframe above the button. */
+#gcal-nl-quick-add .gcal-nl-panel {
   position: absolute;
-  background: white;
-  border: 1px solid #dadce0;
-  border-radius: 8px;
-  box-shadow: 0 4px 6px rgba(32,33,36,.28);
-  padding: 10px;
-  min-width: 320px;
-  max-width: 400px;
-  z-index: 1001;
-  font-family: 'Google Sans', Roboto, Arial, sans-serif;
+  right: 0;
+  bottom: 60px;
+  width: 380px;
+  max-width: calc(100vw - 32px);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--gnl-surface);
+  box-shadow: var(--gnl-shadow-hover);
+  animation: gcal-nl-panel-in 0.14s ease-out;
+}
+
+#gcal-nl-quick-add .gcal-nl-panel[hidden] {
   display: none;
-  top: 100%;
-  left: 0;
-  margin-top: 5px;
 }
 
-.quick-event-input-container.show {
+#gcal-nl-quick-add .gcal-nl-frame {
   display: block;
-  animation: quickEventFadeIn 0.2s ease-out;
+  width: 100%;
+  height: 220px; /* replaced by the panel's real height once it loads */
+  max-height: calc(100vh - 120px);
+  border: 0;
+  background: transparent;
+  color-scheme: normal;
 }
 
-@keyframes quickEventFadeIn {
+@keyframes gcal-nl-panel-in {
   from {
     opacity: 0;
-    transform: translateY(-8px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
-/* Input field styling */
-.quick-event-input {
-  width: 100%;
-  border: 1px solid #dadce0;
-  border-radius: 4px;
-  padding: 12px 16px;
-  font-size: 14px;
-  font-family: 'Google Sans', Roboto, Arial, sans-serif;
-  outline: none;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
-  box-sizing: border-box;
-  background: white;
-  color: black;
-}
-
-.quick-event-input:focus {
-  border-color: #4285f4;
-  box-shadow: 0 0 0 1px #4285f4;
-}
-
-.quick-event-input::placeholder {
-  color: #5f6368;
-  font-style: normal;
-}
-
-/* Input container header */
-.quick-event-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
-}
-
-.quick-event-title {
-  font-size: 16px;
-  font-weight: 500;
-  color: #3c4043;
-  margin: 0;
-}
-
-.quick-event-close {
-  background: none;
-  border: none;
-  font-size: 18px;
-  color: #5f6368;
-  cursor: pointer;
-  padding: 4px;
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  transition: background-color 0.2s ease;
-}
-
-.quick-event-close:hover {
-  background-color: #f8f9fa;
-}
-
-/* Help text */
-.quick-event-help {
-  font-size: 12px;
-  color: #5f6368;
-  margin-top: 6px;
-  line-height: 1.4;
-}
-
-/* Action buttons container */
-.quick-event-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 8px;
-  justify-content: flex-end;
-}
-
-.quick-event-btn {
-  padding: 8px 16px;
-  border-radius: 4px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  border: none;
-  transition: all 0.2s ease;
-  font-family: 'Google Sans', Roboto, Arial, sans-serif;
-}
-
-.quick-event-btn-primary {
-  background: #4285f4;
-  color: white;
-}
-
-.quick-event-btn-primary:hover {
-  background: #3367d6;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.2);
-}
-
-.quick-event-btn-primary:disabled {
-  background: #dadce0;
-  color: #5f6368;
-  cursor: not-allowed;
-}
-
-.quick-event-btn-secondary {
-  background: transparent;
-  color: #5f6368;
-  border: 1px solid #dadce0;
-}
-
-.quick-event-btn-secondary:hover {
-  background: #f8f9fa;
-}
-
-.quick-event-btn-settings {
-  background: transparent;
-  color: #5f6368;
-  border: 1px solid #dadce0;
-  width: 36px;
-  height: 36px;
-  padding: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 16px;
-}
-
-.quick-event-btn-settings:hover {
-  background: #f8f9fa;
-}
-
-/* Loading state */
-.quick-event-loading {
-  display: none;
-  align-items: center;
-  gap: 8px;
-  color: #5f6368;
-  font-size: 14px;
-}
-
-.quick-event-loading.show {
-  display: flex;
-}
-
-.quick-event-spinner {
-  width: 16px;
-  height: 16px;
-  border: 2px solid #dadce0;
-  border-top: 2px solid #4285f4;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
-}
-
-/* Responsive design */
-@media (max-width: 768px) {
-  .quick-event-input-container {
-    min-width: 280px;
-    max-width: 320px;
-    padding: 12px;
-  }
-  
-  .quick-event-input {
-    padding: 10px 12px;
-    font-size: 16px; /* Prevent zoom on iOS */
-  }
-  
-  .quick-event-actions {
-    flex-direction: column-reverse;
-    gap: 8px;
-  }
-  
-  .quick-event-btn {
-    width: 100%;
-    justify-content: center;
-  }
-}
-
-/* Help Modal Styles */
-.quick-event-help-modal {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 2000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  transition: opacity 0.2s ease;
-  font-family: 'Google Sans', Roboto, Arial, sans-serif;
-}
-
-.quick-event-help-modal.show {
-  opacity: 1;
-}
-
-.quick-event-help-overlay {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(2px);
-}
-
-.quick-event-help-content {
-  position: relative;
-  background: white;
-  border-radius: 8px;
-  box-shadow: 0 8px 30px rgba(32,33,36,.28);
-  max-width: 500px;
-  max-height: 80vh;
-  width: 90%;
-  overflow: hidden;
-  transform: scale(0.9);
-  transition: transform 0.2s ease;
-}
-
-.quick-event-help-modal.show .quick-event-help-content {
-  transform: scale(1);
-}
-
-.quick-event-help-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16px 20px;
-  border-bottom: 1px solid #dadce0;
-  background: #f8f9fa;
-}
-
-.quick-event-help-title {
-  font-size: 18px;
-  font-weight: 500;
-  color: #3c4043;
-  margin: 0;
-}
-
-.quick-event-help-close {
-  background: none;
-  border: none;
-  font-size: 20px;
-  color: #5f6368;
-  cursor: pointer;
-  padding: 4px;
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  transition: background-color 0.2s ease;
-}
-
-.quick-event-help-close:hover {
-  background-color: #e8eaed;
-}
-
-.quick-event-help-body {
-  padding: 20px;
-  max-height: 60vh;
-  overflow-y: auto;
-}
-
-.quick-event-help-section {
-  margin-bottom: 20px;
-}
-
-.quick-event-help-section:last-child {
-  margin-bottom: 0;
-}
-
-.quick-event-help-section h4 {
-  font-size: 14px;
-  font-weight: 600;
-  color: #3c4043;
-  margin: 0 0 8px 0;
-}
-
-.quick-event-help-section ul {
-  margin: 0;
-  padding-left: 16px;
-  list-style-type: disc;
-}
-
-.quick-event-help-section li {
-  font-size: 13px;
-  color: #5f6368;
-  line-height: 1.5;
-  margin-bottom: 4px;
-}
-
-.quick-event-help-section li:last-child {
-  margin-bottom: 0;
-}
-
-.quick-event-help-section li strong {
-  color: #3c4043;
-  font-weight: 500;
-}
-
-.quick-event-help-footer {
-  padding: 16px 20px;
-  border-top: 1px solid #dadce0;
-  background: #f8f9fa;
-  display: flex;
-  justify-content: flex-end;
-}
-
-.quick-event-help-got-it {
-  padding: 8px 24px;
-}
-
-/* Help Modal Responsive */
-@media (max-width: 768px) {
-  .quick-event-help-content {
-    width: 95%;
-    max-height: 90vh;
-  }
-  
-  .quick-event-help-header,
-  .quick-event-help-footer {
-    padding: 12px 16px;
-  }
-  
-  .quick-event-help-body {
-    padding: 16px;
-    max-height: 70vh;
-  }
-  
-  .quick-event-help-title {
-    font-size: 16px;
-  }
-}
-
-/* Settings Modal Styles */
-.quick-event-settings-modal {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 2000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  transition: opacity 0.2s ease;
-  font-family: 'Google Sans', Roboto, Arial, sans-serif;
-}
-
-.quick-event-settings-modal.show {
-  opacity: 1;
-}
-
-.quick-event-settings-overlay {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(2px);
-}
-
-.quick-event-settings-content {
-  position: relative;
-  background: white;
-  border-radius: 8px;
-  box-shadow: 0 8px 30px rgba(32,33,36,.28);
-  max-width: 600px;
-  max-height: 80vh;
-  width: 90%;
-  overflow: hidden;
-  transform: scale(0.9);
-  transition: transform 0.2s ease;
-}
-
-.quick-event-settings-modal.show .quick-event-settings-content {
-  transform: scale(1);
-}
-
-.quick-event-settings-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16px 20px;
-  border-bottom: 1px solid #dadce0;
-  background: #f8f9fa;
-}
-
-.quick-event-settings-title {
-  font-size: 18px;
-  font-weight: 500;
-  color: #3c4043;
-  margin: 0;
-}
-
-.quick-event-settings-close {
-  background: none;
-  border: none;
-  font-size: 20px;
-  color: #5f6368;
-  cursor: pointer;
-  padding: 4px;
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  transition: background-color 0.2s ease;
-}
-
-.quick-event-settings-close:hover {
-  background-color: #e8eaed;
-}
-
-.quick-event-settings-body {
-  padding: 20px;
-  max-height: 50vh;
-  overflow-y: auto;
-}
-
-.calendar-table-container {
-  max-height: 400px;
-  overflow-y: auto;
-}
-
-.calendar-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-}
-
-.calendar-table th {
-  background: #f8f9fa;
-  color: #3c4043;
-  font-weight: 500;
-  padding: 12px 8px;
-  text-align: left;
-  border: 1px solid #dadce0;
-  position: sticky;
-  top: 0;
-}
-
-.calendar-table td {
-  padding: 8px;
-  border: 1px solid #dadce0;
-  vertical-align: middle;
-}
-
-.calendar-table tr:nth-child(even) {
-  background: #fafafa;
-}
-
-.add-row {
-  background: #e8f0fe !important;
-}
-
-.nickname-input, .calendar-id-input {
-  width: 100%;
-  border: 1px solid #dadce0;
-  border-radius: 4px;
-  padding: 6px 8px;
-  font-size: 13px;
-  font-family: 'Google Sans', Roboto, Arial, sans-serif;
-  outline: none;
-  box-sizing: border-box;
-  background: white;
-  color: black;
-}
-
-.nickname-input:focus, .calendar-id-input:focus {
-  border-color: #4285f4;
-  box-shadow: 0 0 0 1px #4285f4;
-}
-
-.nickname-cell {
-  font-weight: 500;
-  color: #1a73e8;
-}
-
-.calendar-id-cell {
-  font-family: 'Courier New', monospace;
-  font-size: 12px;
-  color: #5f6368;
-  max-width: 150px;
-  word-break: break-all;
-}
-
-.save-btn, .remove-btn {
-  padding: 6px 12px;
-  border-radius: 4px;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  border: none;
-  transition: all 0.2s ease;
-  font-family: 'Google Sans', Roboto, Arial, sans-serif;
-}
-
-.save-btn {
-  background: #4285f4;
-  color: white;
-}
-
-.save-btn:hover {
-  background: #3367d6;
-}
-
-.remove-btn {
-  background: #d93025;
-  color: white;
-}
-
-.remove-btn:hover {
-  background: #b52d20;
-}
-
-.quick-event-settings-footer {
-  padding: 16px 20px;
-  border-top: 1px solid #dadce0;
-  background: #f8f9fa;
-  display: flex;
-  justify-content: flex-end;
-}
-
-/* Settings Modal Responsive */
-@media (max-width: 768px) {
-  .quick-event-settings-content {
-    width: 95%;
-    max-height: 90vh;
-  }
-  
-  .quick-event-settings-header,
-  .quick-event-settings-footer {
-    padding: 12px 16px;
-  }
-  
-  .quick-event-settings-body {
-    padding: 16px;
-    max-height: 60vh;
-  }
-  
-  .quick-event-settings-title {
-    font-size: 16px;
-  }
-
-  .calendar-table {
-    font-size: 12px;
-  }
-
-  .calendar-table th,
-  .calendar-table td {
-    padding: 6px 4px;
-  }
-
-  .nickname-input,
-  .calendar-id-input {
-    font-size: 12px;
-    padding: 4px 6px;
+@media (prefers-reduced-motion: reduce) {
+  #gcal-nl-quick-add .gcal-nl-panel {
+    animation: none;
   }
 }

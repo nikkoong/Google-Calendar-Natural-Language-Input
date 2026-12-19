@@ -61,7 +61,7 @@ beforeEach(async () => {
 
 async function screenshot(name) {
   const height = await page.evaluate(() =>
-    Math.ceil(document.querySelector('.quick-event-popup-container').getBoundingClientRect().height)
+    Math.ceil(Math.min(600, document.body.getBoundingClientRect().height))
   );
   await page.screenshot({ path: path.join(SHOTS_DIR, `${name}.png`), clip: { x: 0, y: 0, width: 380, height } });
 }
@@ -73,7 +73,11 @@ async function watchCreatedTabs() {
   await observer.goto(popupUrl);
   await observer.evaluate(() => {
     window.createdTabUrls = [];
-    chrome.tabs.onCreated.addListener((tab) => window.createdTabUrls.push(tab.pendingUrl || tab.url));
+    chrome.tabs.onCreated.addListener((tab) => {
+      window.createdTabUrls.push(tab.pendingUrl || tab.url);
+      // Close it right away so nothing tries to load the real site.
+      chrome.tabs.remove(tab.id).catch(() => {});
+    });
   });
   await page.bringToFront();
   return {
@@ -170,4 +174,144 @@ test('multiple events open one tab each', async () => {
   assert.equal(urls[0].searchParams.get('text'), 'Vacation');
   assert.match(urls[0].searchParams.get('dates'), /^\d{4}0901\/\d{4}0911$/);
   assert.equal(urls[1].searchParams.get('recur'), 'RRULE:FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,WE');
+});
+
+// -----------------------------------------------------------------------------
+// Keyboard shortcut
+// -----------------------------------------------------------------------------
+
+test('the active keyboard shortcut is shown, and Change opens Chrome\'s shortcut page', async () => {
+  // In this test browser the Linux default applies. (Chrome silently refuses
+  // defaults that clash with its own keys, which is why the old Ctrl+E was
+  // never assigned on Windows/Linux.)
+  const keys = () => page.locator('#quick-event-shortcut kbd').allTextContents();
+  await page.waitForSelector('#quick-event-shortcut kbd');
+  assert.deepEqual(await keys(), ['Ctrl', 'Shift', 'E']);
+
+  await page.click('#quick-event-settings');
+  await page.waitForSelector('#shortcut-current kbd');
+  assert.deepEqual(await page.locator('#shortcut-current kbd').allTextContents(), ['Ctrl', 'Shift', 'E']);
+  await screenshot('06-settings');
+
+  // Extensions can't read chrome:// tab URLs without the "tabs" permission,
+  // so ask the browser for the new page instead.
+  const [shortcutsPage] = await Promise.all([
+    context.waitForEvent('page'),
+    page.click('#shortcut-change')
+  ]);
+  await shortcutsPage.waitForURL('chrome://extensions/shortcuts', { waitUntil: 'commit' }).catch(() => {});
+  assert.equal(shortcutsPage.url(), 'chrome://extensions/shortcuts');
+  await shortcutsPage.close();
+});
+
+// -----------------------------------------------------------------------------
+// Quick add button on Google Calendar (against a stand-in page)
+// -----------------------------------------------------------------------------
+
+const CALENDAR_URL = 'https://calendar.google.com/calendar/u/0/r/week';
+
+function calendarStub(theme) {
+  const dark = theme === 'dark';
+  return `<!doctype html><html><head><title>Google Calendar</title></head>
+    <body style="margin:0;font-family:Roboto,Arial,sans-serif;background:${dark ? '#1b1b1b' : '#ffffff'};color:${dark ? '#e3e3e3' : '#1f1f1f'}">
+      <div style="height:64px;border-bottom:1px solid ${dark ? '#333' : '#dadce0'};display:flex;align-items:center;padding:0 24px;font-size:22px">Calendar</div>
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);height:calc(100vh - 65px)">
+        ${Array.from({ length: 7 }, () => `<div style="border-right:1px solid ${dark ? '#333' : '#dadce0'}"></div>`).join('')}
+      </div>
+    </body></html>`;
+}
+
+async function openCalendar(theme = 'light') {
+  await context.unroute(/calendar\.google\.com\/calendar\/u\//).catch(() => {});
+  await context.route(/calendar\.google\.com\/calendar\/u\//, (route) =>
+    route.fulfill({ status: 200, contentType: 'text/html', body: calendarStub(theme) })
+  );
+  const cal = await context.newPage();
+  await cal.setViewportSize({ width: 1100, height: 700 });
+  await cal.goto(CALENDAR_URL);
+  return cal;
+}
+
+async function setButtonVisible(visible) {
+  await page.evaluate((v) => chrome.storage.sync.set({ quickAddButtonVisible: v }), visible);
+}
+
+test('Quick add button is off by default and appears as soon as it is enabled', async () => {
+  const cal = await openCalendar();
+  await cal.waitForTimeout(300);
+  assert.equal(await cal.locator('#gcal-nl-quick-add').count(), 0);
+
+  await setButtonVisible(true); // no reload needed
+  const fab = cal.locator('#gcal-nl-quick-add .gcal-nl-fab');
+  await fab.waitFor();
+  const box = await fab.boundingBox();
+  assert.ok(box.x + box.width > 1100 - 120 && box.y + box.height > 700 - 40, 'button sits in the bottom-right corner');
+  await cal.screenshot({ path: path.join(SHOTS_DIR, '07-calendar-button.png') });
+
+  await setButtonVisible(false);
+  await cal.locator('#gcal-nl-quick-add').waitFor({ state: 'detached' });
+  await cal.close();
+});
+
+test('the button opens the same popup as a panel, with live preview', async () => {
+  await setButtonVisible(true);
+  const cal = await openCalendar();
+  await cal.click('#gcal-nl-quick-add .gcal-nl-fab');
+  const panel = cal.locator('#gcal-nl-quick-add .gcal-nl-panel');
+  await panel.waitFor();
+  const frame = cal.frameLocator('#gcal-nl-quick-add iframe');
+
+  await frame.locator('#quick-event-input').waitFor();
+  // The input is focused, so typing goes straight in.
+  await cal.waitForFunction(() => document.activeElement?.tagName === 'IFRAME');
+  await cal.keyboard.type('Lunch with Sam Friday 1pm l(Cafe Rio)');
+  assert.equal(await frame.locator('.preview-title').textContent(), 'Lunch with Sam');
+
+  // The iframe grows to fit its content.
+  await cal.waitForFunction(() => document.querySelector('#gcal-nl-quick-add iframe').offsetHeight > 250);
+  await cal.screenshot({ path: path.join(SHOTS_DIR, '08-calendar-panel.png') });
+
+  // Escape closes it and returns focus to the button.
+  await cal.keyboard.press('Escape');
+  await panel.waitFor({ state: 'hidden' });
+  assert.equal(await cal.evaluate(() => document.activeElement?.classList.contains('gcal-nl-fab')), true);
+
+  // Clicking elsewhere on the page also closes it.
+  await cal.click('#gcal-nl-quick-add .gcal-nl-fab');
+  await panel.waitFor();
+  await cal.mouse.click(200, 300);
+  await panel.waitFor({ state: 'hidden' });
+  await cal.close();
+});
+
+test('creating from the panel opens the event and closes the panel', async () => {
+  await setButtonVisible(true);
+  const cal = await openCalendar();
+  await cal.click('#gcal-nl-quick-add .gcal-nl-fab');
+  const frame = cal.frameLocator('#gcal-nl-quick-add iframe');
+  await frame.locator('#quick-event-input').fill('Dentist tomorrow 3pm');
+
+  const tabs = await watchCreatedTabs();
+  await cal.bringToFront();
+  await frame.locator('#quick-event-input').press('Enter');
+  const [url] = await tabs.waitFor(1);
+  assert.equal(url.searchParams.get('text'), 'Dentist');
+  await cal.locator('#gcal-nl-quick-add .gcal-nl-panel').waitFor({ state: 'hidden' });
+  await cal.close();
+});
+
+test('button and panel follow Google Calendar\'s dark theme', async () => {
+  await setButtonVisible(true);
+  const cal = await openCalendar('dark');
+  const root = cal.locator('#gcal-nl-quick-add');
+  await root.waitFor();
+  assert.equal(await root.getAttribute('data-theme'), 'dark');
+
+  await cal.click('#gcal-nl-quick-add .gcal-nl-fab');
+  const frame = cal.frameLocator('#gcal-nl-quick-add iframe');
+  await frame.locator('#quick-event-input').fill('Gym every Mon and Wed 7am @work');
+  assert.equal(await frame.locator('html').getAttribute('data-theme'), 'dark');
+  await cal.waitForTimeout(150);
+  await cal.screenshot({ path: path.join(SHOTS_DIR, '09-calendar-dark.png') });
+  await cal.close();
 });
