@@ -20,6 +20,18 @@ This folder contains comprehensive test cases for the Google Calendar Natural La
 - ✅ **Calendar substitution integration** - Tests SharedUtils integration
 - ✅ **Edge cases and performance** - Unicode, long text, special characters
 
+### End-to-End Testing (`npm run test:e2e`)
+- 🌐 **Real extension in real Chromium** - Loads `chrome-extension/` with Playwright and drives the popup
+- ✅ **Live preview** - Cards, highlighted words, example chips
+- ✅ **Error handling** - Unknown `@calendar` blocks creating and explains why
+- ✅ **Event creation** - Checks the exact Google Calendar URL of every tab opened
+- 📸 **Screenshots** - Each step is saved to `test-results/e2e/`
+- Runs offline, so it never contacts Google. Use `HEADED=1` to watch it.
+
+### Parser Regressions (`npm test`, pinned to a fixed date)
+- ✅ Separate date and time ("Monday team sync 9am"), all-day events, date ranges
+- ✅ Weekday/weekend/multi-day recurrences, durations, "on the 1st", AM/PM defaults
+
 ### Validation & Security
 - ✅ **Input sanitization** - XSS prevention
 - ✅ **Calendar validation** - Email format and nickname validation

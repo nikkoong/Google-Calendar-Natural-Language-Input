@@ -112,30 +112,53 @@ npm run watch
 ### Testing Commands
 
 ```bash
-# Run source file tests (tests NLP parsing logic)
+# Parser and settings logic (source files)
 npm test
 
-# Run built files tests (tests actual extension files)
+# The same checks against the built bundles in chrome-extension/
 npm run test:built
 
-# Run all tests (source + built)
+# Both of the above
 npm run test:all
+
+# End-to-end: loads the built extension into a real Chromium and drives the
+# popup (typing, preview, errors, opening events). Run `npm run build` first.
+npm run test:e2e
+
+# Same, but with a visible browser window so you can watch
+HEADED=1 npm run test:e2e
+
+# Fails if chrome-extension/ is out of date with src/ (CI runs this)
+npm run check:built
 
 # Watch mode - auto-run tests when files change
 npm run test:watch
 ```
 
-**Test Coverage:**
-- ✅ Date parsing (various formats)
-- ✅ Event descriptions with `d()` syntax
-- ✅ Event locations with `l()` syntax
-- ✅ Recurrence patterns (daily, weekly, monthly, yearly)
-- ✅ Multiple events with semicolons
-- ✅ Calendar targeting with `@nickname`
-- ✅ Input sanitization and validation
-- ✅ End-to-end URL generation
+The end-to-end tests save a screenshot of each step to `test-results/e2e/`.
+They never contact Google: the browser runs offline and the tests read the
+address of each tab the extension opens.
 
 See `tests/README.md` for detailed test documentation.
+
+### Continuous Integration
+
+`.github/workflows/ci.yml` runs on every push to any branch. In order, it:
+
+1. installs dependencies with `npm ci`
+2. checks that the committed `chrome-extension/` files match a fresh build (`npm run check:built`)
+3. runs the unit tests (`npm run test:all`)
+4. runs the end-to-end tests in Chromium (`npm run test:e2e`)
+5. builds the Web Store zip (`npm run package`)
+
+Each run uploads two artifacts, which you can find on the run's page under
+**Actions**:
+
+- **`extension-build-<run number>`**: the exact extension that was tested.
+  To click through it yourself, download it, unzip it, open
+  `chrome://extensions`, turn on Developer mode, and choose **Load unpacked**
+  on the unzipped folder.
+- **`e2e-screenshots`**: what the popup looked like at each end-to-end step.
 
 ## Local Testing Workflow
 
@@ -211,6 +234,7 @@ npm run watch
 4. Verify it opens with the correct calendar selected
 
 ### 5. Run Tests
+See [Testing Commands](#testing-commands). In short:
 ```bash
 # Quick test during development
 npm test
@@ -317,34 +341,32 @@ chrome.storage.sync = {
 ## Publishing Updates
 
 ### 1. Update Version
-Edit `package.json` and `chrome-extension/manifest.json`:
+Bump the version in both `package.json` and `chrome-extension/manifest.json`
+(they must match: `npm run package` refuses to build otherwise):
 ```json
 {
-  "version": "2.4.0"
+  "version": "2.5.0"
 }
 ```
 
-### 2. Build Production Version
+### 2. Update the changelog and store images
+Add an entry to the README's updates section. If the UI changed visibly,
+refresh the store screenshots in `gcal pics/`. The end-to-end screenshots in
+`test-results/e2e/` are a good starting point.
+
+### 3. Build, test, and package
 ```bash
 npm run build
-```
-
-### 3. Run Full Test Suite
-```bash
 npm run test:all
+npm run test:e2e
+npm run package   # creates dist/gcal-nl-input-v<version>.zip
 ```
+The zip has `manifest.json` at its root, which is what the Web Store expects.
 
-### 4. Create Zip File
-Zip the contents of the `chrome-extension/` folder:
-```bash
-cd "Google Calendar Natural Language Input"
-zip -r extension-v2.4.0.zip chrome-extension/
-```
-
-### 5. Upload to Chrome Web Store
+### 4. Upload to Chrome Web Store
 1. Go to [Chrome Developer Dashboard](https://chrome.google.com/webstore/devconsole)
 2. Select your extension
-3. Upload the zip file
+3. Upload `dist/gcal-nl-input-v<version>.zip`
 4. Submit for review
 
 ## Keyboard Shortcuts

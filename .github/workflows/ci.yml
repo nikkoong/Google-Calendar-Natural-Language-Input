@@ -1,0 +1,66 @@
+name: CI
+
+# Runs on every push to any branch (which also covers pull requests from
+# this repo), and can be started by hand from the Actions tab.
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: Google Calendar Natural Language Input
+
+jobs:
+  test:
+    name: Build, test and package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Google Calendar Natural Language Input/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build and check committed extension files are up to date
+        run: npm run check:built
+
+      - name: Unit tests (parser, settings helpers, built bundles)
+        run: npm run test:all
+
+      - name: Install Chromium for end-to-end tests
+        run: npx playwright install --with-deps chromium
+
+      - name: End-to-end tests (real extension in Chromium)
+        run: npm run test:e2e
+
+      - name: Upload end-to-end screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshots
+          path: Google Calendar Natural Language Input/test-results/e2e/
+          if-no-files-found: ignore
+
+      - name: Check the Web Store package builds
+        run: npm run package
+
+      # Download this, unzip it, and use "Load unpacked" in chrome://extensions
+      # to click through the exact build that was tested.
+      - name: Upload extension build
+        uses: actions/upload-artifact@v4
+        with:
+          name: extension-build-${{ github.run_number }}
+          path: Google Calendar Natural Language Input/chrome-extension/
