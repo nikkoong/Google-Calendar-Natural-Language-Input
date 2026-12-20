@@ -14,7 +14,21 @@ const os = require('os');
 const crypto = require('crypto');
 const { chromium } = require('playwright');
 
-const EXTENSION_DIR = path.resolve(__dirname, '..', 'chrome-extension');
+const BUILT_DIR = path.resolve(__dirname, '..', 'chrome-extension');
+
+// The tests load a copy of the built extension with the "tabs" permission
+// added, so a test page can read the URLs of tabs the extension opens. The
+// shipped manifest doesn't ask for it (the Chrome Web Store rejects
+// permissions the extension doesn't use); a test below checks that.
+const TEST_COPY_ROOT = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gcal-nl-ext-')));
+const EXTENSION_DIR = path.join(TEST_COPY_ROOT, 'chrome-extension');
+fs.cpSync(BUILT_DIR, EXTENSION_DIR, { recursive: true });
+{
+  const manifestPath = path.join(EXTENSION_DIR, 'manifest.json');
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  manifest.permissions = [...(manifest.permissions || []), 'tabs'];
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+}
 const SHOTS_DIR = path.resolve(__dirname, '..', 'test-results', 'e2e');
 
 // Chrome derives an unpacked extension's ID from its absolute path.
@@ -26,9 +40,6 @@ function extensionIdFor(dir) {
 let context;
 let page;
 let userDataDir;
-const EVENT_PAGE = /^https:\/\/calendar\.google\.com\/calendar\/render/;
-const openedPages = []; // every tab in the test browser, in the order it opened
-const eventLoads = []; // { page, url } for each Google Calendar event page load
 const popupUrl = `chrome-extension://${extensionIdFor(EXTENSION_DIR)}/popup.html`;
 
 before(async () => {
@@ -44,23 +55,22 @@ before(async () => {
       `--load-extension=${EXTENSION_DIR}`
     ]
   });
-  // Never reach the real Google Calendar: event pages the extension opens are
-  // caught and answered with an empty page (see watchCreatedTabs). The route
-  // stays for the whole run: removing and re-adding it stopped Playwright from
-  // seeing loads in tabs that the extension opens.
-  context.on('page', (p) => openedPages.push(p));
-  await context.route(EVENT_PAGE, (route) => {
-    let owner = null;
-    try { owner = route.request().frame().page(); } catch {}
-    eventLoads.push({ page: owner, url: route.request().url() });
-    return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>event</title>' });
-  });
+  // Never reach the real Google Calendar: tabs the extension opens are
+  // recorded through chrome.tabs (see watchCreatedTabs), not loaded.
   await context.setOffline(true);
 });
 
 after(async () => {
   await context?.close();
   if (userDataDir) fs.rmSync(userDataDir, { recursive: true, force: true });
+  fs.rmSync(TEST_COPY_ROOT, { recursive: true, force: true });
+});
+
+test('the shipped manifest asks only for the permissions the extension uses', () => {
+  const shipped = JSON.parse(fs.readFileSync(path.join(BUILT_DIR, 'manifest.json'), 'utf8'));
+  assert.deepEqual(shipped.permissions, ['storage']);
+  assert.equal(shipped.host_permissions, undefined);
+  assert.equal(shipped.optional_permissions, undefined);
 });
 
 beforeEach(async () => {
@@ -86,32 +96,26 @@ async function screenshot(name) {
   await page.screenshot({ path: path.join(SHOTS_DIR, `${name}.png`), clip: { x: 0, y: 0, width: 380, height } });
 }
 
-// Records the URL of every Google Calendar event page the extension opens, in
-// the order the tabs were opened. The extension asks for no permission to read
-// tab URLs (the store requires the narrowest permissions), so the test catches
-// the page loads instead (see the route in before()) and closes those tabs.
+// Records the URL of every tab the extension opens, using a second extension
+// page as an observer (the popup closes itself after creating events).
 async function watchCreatedTabs() {
-  const start = eventLoads.length;
+  const observer = await context.newPage();
+  await observer.goto(popupUrl);
+  await observer.evaluate(() => {
+    window.createdTabUrls = [];
+    chrome.tabs.onCreated.addListener((tab) => {
+      window.createdTabUrls.push(tab.pendingUrl || tab.url);
+      // Close it right away so nothing tries to load the real site.
+      chrome.tabs.remove(tab.id).catch(() => {});
+    });
+  });
   await page.bringToFront();
   return {
     async waitFor(count) {
-      const deadline = Date.now() + 5000;
-      while (eventLoads.length - start < count) {
-        if (Date.now() > deadline) {
-          throw new Error(`Expected ${count} Google Calendar tab(s), saw ${eventLoads.length - start}`);
-        }
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      }
-      const mine = eventLoads.slice(start);
-      // Tabs are opened one after another, but their loads can arrive in any
-      // order, so sort by when each tab appeared.
-      const rank = (entry) => {
-        const i = openedPages.indexOf(entry.page);
-        return i === -1 ? Number.MAX_SAFE_INTEGER : i;
-      };
-      const ordered = mine.slice().sort((a, b) => rank(a) - rank(b));
-      await Promise.all(mine.map((entry) => entry.page?.close().catch(() => {})));
-      return ordered.map((entry) => new URL(entry.url));
+      await observer.waitForFunction((n) => window.createdTabUrls.length >= n, count, { timeout: 5000 });
+      const urls = await observer.evaluate(() => window.createdTabUrls);
+      await observer.close();
+      return urls.map((u) => new URL(u));
     }
   };
 }
