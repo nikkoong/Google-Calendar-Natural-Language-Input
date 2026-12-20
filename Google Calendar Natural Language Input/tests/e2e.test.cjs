@@ -14,7 +14,21 @@ const os = require('os');
 const crypto = require('crypto');
 const { chromium } = require('playwright');
 
-const EXTENSION_DIR = path.resolve(__dirname, '..', 'chrome-extension');
+const BUILT_DIR = path.resolve(__dirname, '..', 'chrome-extension');
+
+// The tests load a copy of the built extension with the "tabs" permission
+// added, so a test page can read the URLs of tabs the extension opens. The
+// shipped manifest doesn't ask for it (the Chrome Web Store rejects
+// permissions the extension doesn't use); a test below checks that.
+const TEST_COPY_ROOT = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gcal-nl-ext-')));
+const EXTENSION_DIR = path.join(TEST_COPY_ROOT, 'chrome-extension');
+fs.cpSync(BUILT_DIR, EXTENSION_DIR, { recursive: true });
+{
+  const manifestPath = path.join(EXTENSION_DIR, 'manifest.json');
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  manifest.permissions = [...(manifest.permissions || []), 'tabs'];
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+}
 const SHOTS_DIR = path.resolve(__dirname, '..', 'test-results', 'e2e');
 
 // Chrome derives an unpacked extension's ID from its absolute path.
@@ -49,6 +63,14 @@ before(async () => {
 after(async () => {
   await context?.close();
   if (userDataDir) fs.rmSync(userDataDir, { recursive: true, force: true });
+  fs.rmSync(TEST_COPY_ROOT, { recursive: true, force: true });
+});
+
+test('the shipped manifest asks only for the permissions the extension uses', () => {
+  const shipped = JSON.parse(fs.readFileSync(path.join(BUILT_DIR, 'manifest.json'), 'utf8'));
+  assert.deepEqual(shipped.permissions, ['storage']);
+  assert.equal(shipped.host_permissions, undefined);
+  assert.equal(shipped.optional_permissions, undefined);
 });
 
 beforeEach(async () => {

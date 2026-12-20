@@ -17,6 +17,9 @@ Quick Add was a Google Calendar feature that enabled creating calendar events fr
 8. Standup every weekday 9:30am until March; Piano lesson every Tuesday 5pm 10 times
 9. Team call Friday 3pm https://zoom.us/j/123 (meeting links become the location)
 
+### Updates December 2026 (v2.5.1)
+* **Fewer permissions**: The extension no longer asks for the "active tab" permission or for separate access to Google Calendar's site. Neither was used. The Quick Add button still runs on Google Calendar, and nothing else changes.
+
 ### Updates December 2026 (v2.5.0)
 * **Live preview**: As you type, a card for each event shows the title, date and time, repeat rule, location, notes and calendar. The words the extension recognized are highlighted in the box in matching colours, and events with a problem (like an unknown `@calendar`) are flagged before anything is created.
 * **Smarter parsing**: The parser was rewritten so the popup and the Quick Add button share one engine. Dates without a time become all-day events, date ranges like `Vacation 9/1-9/10` become multi-day events, and `for 90 min` or `for 3 hours` sets the length. Repeats now cover weekdays, weekends, several days (`every Mon and Wed`), `every other Friday`, and repeats that end (`until March`, `for 6 weeks`, `10 times`). `Conference Mar 3 for 3 days` spans three days, and times written inside `d()` no longer change the event time.
