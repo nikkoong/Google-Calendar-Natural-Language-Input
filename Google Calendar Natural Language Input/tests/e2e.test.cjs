@@ -41,8 +41,8 @@ before(async () => {
       `--load-extension=${EXTENSION_DIR}`
     ]
   });
-  // Never reach the real Google Calendar: tabs the extension opens are
-  // recorded through chrome.tabs (see watchCreatedTabs), not loaded.
+  // Never reach the real Google Calendar: event pages the extension opens are
+  // caught and answered with an empty page (see watchCreatedTabs).
   await context.setOffline(true);
 });
 
@@ -74,26 +74,44 @@ async function screenshot(name) {
   await page.screenshot({ path: path.join(SHOTS_DIR, `${name}.png`), clip: { x: 0, y: 0, width: 380, height } });
 }
 
-// Records the URL of every tab the extension opens, using a second extension
-// page as an observer (the popup closes itself after creating events).
+// Records the URL of every Google Calendar event page the extension opens, in
+// the order the tabs were opened. The extension asks for no permission to read
+// tab URLs (the store requires the narrowest permissions), so the test catches
+// the page loads instead, answers them with an empty page and closes the tabs.
+const EVENT_PAGE = /^https:\/\/calendar\.google\.com\/calendar\/render/;
+
 async function watchCreatedTabs() {
-  const observer = await context.newPage();
-  await observer.goto(popupUrl);
-  await observer.evaluate(() => {
-    window.createdTabUrls = [];
-    chrome.tabs.onCreated.addListener((tab) => {
-      window.createdTabUrls.push(tab.pendingUrl || tab.url);
-      // Close it right away so nothing tries to load the real site.
-      chrome.tabs.remove(tab.id).catch(() => {});
-    });
+  const openedPages = [];
+  const seen = []; // { page, url } in the order the loads arrived
+  const onPage = (p) => openedPages.push(p);
+  context.on('page', onPage);
+  await context.route(EVENT_PAGE, (route) => {
+    let owner = null;
+    try { owner = route.request().frame().page(); } catch {}
+    seen.push({ page: owner, url: route.request().url() });
+    return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>event</title>' });
   });
   await page.bringToFront();
   return {
     async waitFor(count) {
-      await observer.waitForFunction((n) => window.createdTabUrls.length >= n, count, { timeout: 5000 });
-      const urls = await observer.evaluate(() => window.createdTabUrls);
-      await observer.close();
-      return urls.map((u) => new URL(u));
+      const deadline = Date.now() + 5000;
+      while (seen.length < count) {
+        if (Date.now() > deadline) {
+          throw new Error(`Expected ${count} Google Calendar tab(s), saw ${seen.length}`);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      context.off('page', onPage);
+      await context.unroute(EVENT_PAGE);
+      // Tabs are opened one after another, but their loads can arrive in any
+      // order, so sort by when each tab appeared.
+      const rank = (entry) => {
+        const i = openedPages.indexOf(entry.page);
+        return i === -1 ? Number.MAX_SAFE_INTEGER : i;
+      };
+      const ordered = seen.slice().sort((a, b) => rank(a) - rank(b));
+      await Promise.all(seen.map((entry) => entry.page?.close().catch(() => {})));
+      return ordered.map((entry) => new URL(entry.url));
     }
   };
 }
