@@ -17,6 +17,18 @@ Quick Add was a Google Calendar feature that enabled creating calendar events fr
 8. Standup every weekday 9:30am until March; Piano lesson every Tuesday 5pm 10 times
 9. Team call Friday 3pm https://zoom.us/j/123 (meeting links become the location)
 
+### Updates December 2026 (v2.5.0)
+* **Live preview**: As you type, a card for each event shows the title, date and time, repeat rule, location, notes and calendar. The words the extension recognized are highlighted in the box in matching colours, and events with a problem (like an unknown `@calendar`) are flagged before anything is created.
+* **Smarter parsing**: The parser was rewritten so the popup and the Quick Add button share one engine. Dates without a time become all-day events, date ranges like `Vacation 9/1-9/10` become multi-day events, and `for 90 min` or `for 3 hours` sets the length. Repeats now cover weekdays, weekends, several days (`every Mon and Wed`), `every other Friday`, and repeats that end (`until March`, `for 6 weeks`, `10 times`). `Conference Mar 3 for 3 days` spans three days, and times written inside `d()` no longer change the event time.
+* **Links**: Links go into the event description, and Zoom, Meet, Webex, Whereby and Teams links become the location.
+* **Fixes**: `Lunch next Tuesday at 1` now means 1 PM, `yesterday` is no longer moved a week ahead, and titles like `Date night` and `Morning run` keep their words instead of being read as a time. Input with no date makes an all-day event today, with a warning.
+* **Calendars**: Typing `@` suggests your saved calendars (↑/↓ to move, Tab or Enter to pick). You can pick a default calendar for events without a nickname, and the preview marks it "(default)". Settings has a roomier calendar list, help on finding a calendar ID, and no more pop-up dialogs: errors show in the panel, and removing a nickname offers Undo.
+* **Faster entry**: Press ↑ in the empty box to bring back your last 20 entries (stored only on your device). In the address bar, type `cal`, a space and your event, then press Enter.
+* **Quick Add button rebuilt**: The button on Google Calendar is now a floating button in the bottom-right corner that no longer breaks when Google changes its page. It opens the full popup, with the live preview and settings, and follows Calendar's light or dark theme.
+* **Keyboard shortcut**: The default is now `⌘⇧E` on Mac and `Ctrl+Shift+E` elsewhere. Chrome never assigned the old `Ctrl+E` on Windows and Linux because it clashes with Chrome's own shortcut. Settings shows the active shortcut and links to Chrome's page for changing it.
+* **Dark theme**: The popup follows your system's light or dark setting.
+* **Tighter permissions**: Google Calendar's page can now only load the popup, not the rest of the extension's files.
+
 ### Updates September 2025
 * **Quick Add Button Toggle**: Added user control over the Quick Add button visibility. The button is now hidden by default and can be toggled on/off through the extension popup settings menu.
 * **Improved User Experience**: Users can now choose whether to show the Quick Add button next to Google Calendar's Create button, giving them full control over their interface.
