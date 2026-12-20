@@ -26,6 +26,9 @@ function extensionIdFor(dir) {
 let context;
 let page;
 let userDataDir;
+const EVENT_PAGE = /^https:\/\/calendar\.google\.com\/calendar\/render/;
+const openedPages = []; // every tab in the test browser, in the order it opened
+const eventLoads = []; // { page, url } for each Google Calendar event page load
 const popupUrl = `chrome-extension://${extensionIdFor(EXTENSION_DIR)}/popup.html`;
 
 before(async () => {
@@ -42,7 +45,16 @@ before(async () => {
     ]
   });
   // Never reach the real Google Calendar: event pages the extension opens are
-  // caught and answered with an empty page (see watchCreatedTabs).
+  // caught and answered with an empty page (see watchCreatedTabs). The route
+  // stays for the whole run: removing and re-adding it stopped Playwright from
+  // seeing loads in tabs that the extension opens.
+  context.on('page', (p) => openedPages.push(p));
+  await context.route(EVENT_PAGE, (route) => {
+    let owner = null;
+    try { owner = route.request().frame().page(); } catch {}
+    eventLoads.push({ page: owner, url: route.request().url() });
+    return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>event</title>' });
+  });
   await context.setOffline(true);
 });
 
@@ -77,40 +89,28 @@ async function screenshot(name) {
 // Records the URL of every Google Calendar event page the extension opens, in
 // the order the tabs were opened. The extension asks for no permission to read
 // tab URLs (the store requires the narrowest permissions), so the test catches
-// the page loads instead, answers them with an empty page and closes the tabs.
-const EVENT_PAGE = /^https:\/\/calendar\.google\.com\/calendar\/render/;
-
+// the page loads instead (see the route in before()) and closes those tabs.
 async function watchCreatedTabs() {
-  const openedPages = [];
-  const seen = []; // { page, url } in the order the loads arrived
-  const onPage = (p) => openedPages.push(p);
-  context.on('page', onPage);
-  await context.route(EVENT_PAGE, (route) => {
-    let owner = null;
-    try { owner = route.request().frame().page(); } catch {}
-    seen.push({ page: owner, url: route.request().url() });
-    return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>event</title>' });
-  });
+  const start = eventLoads.length;
   await page.bringToFront();
   return {
     async waitFor(count) {
       const deadline = Date.now() + 5000;
-      while (seen.length < count) {
+      while (eventLoads.length - start < count) {
         if (Date.now() > deadline) {
-          throw new Error(`Expected ${count} Google Calendar tab(s), saw ${seen.length}`);
+          throw new Error(`Expected ${count} Google Calendar tab(s), saw ${eventLoads.length - start}`);
         }
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
-      context.off('page', onPage);
-      await context.unroute(EVENT_PAGE);
+      const mine = eventLoads.slice(start);
       // Tabs are opened one after another, but their loads can arrive in any
       // order, so sort by when each tab appeared.
       const rank = (entry) => {
         const i = openedPages.indexOf(entry.page);
         return i === -1 ? Number.MAX_SAFE_INTEGER : i;
       };
-      const ordered = seen.slice().sort((a, b) => rank(a) - rank(b));
-      await Promise.all(seen.map((entry) => entry.page?.close().catch(() => {})));
+      const ordered = mine.slice().sort((a, b) => rank(a) - rank(b));
+      await Promise.all(mine.map((entry) => entry.page?.close().catch(() => {})));
       return ordered.map((entry) => new URL(entry.url));
     }
   };
