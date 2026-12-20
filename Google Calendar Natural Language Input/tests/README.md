@@ -12,13 +12,24 @@ This folder contains comprehensive test cases for the Google Calendar Natural La
 - ✅ **Multiple events** - Semicolon-separated events
 - ✅ **Calendar targeting** - Using `@nickname` syntax
 
-### Built Files Testing (`npm run test:built`)
-- 🧪 **Real User Experience** - Tests actual chrome-extension/ files users interact with
-- ✅ **End-to-end URL generation** - Complete Google Calendar URLs
-- ✅ **Built bundle validation** - Ensures Rollup output works correctly
-- ✅ **Browser environment simulation** - Tests with URLSearchParams, etc.
-- ✅ **Calendar substitution integration** - Tests SharedUtils integration
-- ✅ **Edge cases and performance** - Unicode, long text, special characters
+### End-to-End Testing (`npm run test:e2e`)
+- 🌐 **Real extension in real Chromium** - Loads `chrome-extension/` with Playwright and drives the popup
+- ✅ **Live preview** - Cards, highlighted words, example chips
+- ✅ **Error handling** - Unknown `@calendar` blocks creating and explains why
+- ✅ **Event creation** - Checks the exact Google Calendar URL of every tab opened
+- ✅ **Calendars** - `@` suggestions, default calendar, add/replace/remove/undo in Settings with inline messages (fails on any native dialog)
+- ✅ **History** - ↑/↓ walk through recent entries; creating adds to the top
+- ✅ **Address bar** - The `cal` keyword's preview text and the tabs it opens (via the service worker)
+- ✅ **Keyboard shortcut** - Settings shows the active shortcut; Change opens Chrome's shortcuts page
+- ✅ **Google Calendar button** - Off by default, appears/disappears without reload, opens the popup as a panel, Escape/click-away close it, follows dark theme (against a stand-in Calendar page)
+- 📸 **Screenshots** - Each step is saved to `test-results/e2e/`
+- Runs offline, so it never contacts Google. Use `HEADED=1` to watch it.
+
+### Parser Regressions (`npm test`, pinned to a fixed date)
+- ✅ Separate date and time ("Monday team sync 9am"), all-day events, date ranges
+- ✅ Weekday/weekend/multi-day recurrences, durations, "on the 1st", AM/PM defaults
+- ✅ Repeats that end ("until March", "for 6 weeks", "10 times"), "for 3 days" spans, links
+- ✅ "Date night", "Morning run": part-of-day words stay in the title unless tied to a day
 
 ### Validation & Security
 - ✅ **Input sanitization** - XSS prevention
@@ -40,12 +51,12 @@ This folder contains comprehensive test cases for the Google Calendar Natural La
 npm test
 ```
 
-### Built files tests (user experience):
+### End-to-end tests (real extension in Chromium; build first):
 ```bash
-npm run test:built
+npm run build && npm run test:e2e
 ```
 
-### All tests (comprehensive):
+### All tests (unit, build, end-to-end):
 ```bash
 npm run test:all
 ```

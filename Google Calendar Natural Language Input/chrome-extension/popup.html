@@ -3,14 +3,122 @@
 <head>
     <meta charset="utf-8">
     <style>
+        :root {
+            color-scheme: light;
+            --bg: #ffffff;
+            --text-strong: #1f1f1f;
+            --text: #3c4043;
+            --text-2: #5f6368;
+            --text-3: #80868b;
+            --border: #dadce0;
+            --divider: #f0f0f0;
+            --hover: #f1f4f8;
+            --row-alt: #fafafa;
+            --chip: #f1f3f4;
+            --card: #f8fafd;
+            --card-border: #e3e7ec;
+            --primary: #0b57d0;
+            --primary-hover: #0842a0;
+            --primary-bg: #e8f0fe;
+            --on-primary: #ffffff;
+            --knob: #ffffff;
+            --danger: #d93025;
+            --danger-hover: #b3261e;
+            --danger-bg: #fce8e6;
+            --warning: #b06000;
+            --c-recur: #8430ce;
+            --c-loc: #188038;
+            --c-cal: #007b83;
+            --hl-date: #d3e3fd;
+            --hl-recur: #ead8fb;
+            --hl-loc: #ceead6;
+            --hl-details: #feefc3;
+            --hl-cal: #cbf0f8;
+        }
+
+        /* Dark: follows the OS in the toolbar popup; inside Google Calendar the
+           page passes Calendar's own theme as data-theme. */
+        :root[data-theme='dark'] {
+            color-scheme: dark;
+            --bg: #1f1f1f;
+            --text-strong: #e3e3e3;
+            --text: #c4c7c5;
+            --text-2: #a8abaf;
+            --text-3: #8e918f;
+            --border: #444746;
+            --divider: #333537;
+            --hover: #2d2f31;
+            --row-alt: #252628;
+            --chip: #2d2f31;
+            --card: #28292a;
+            --card-border: #3c3d3f;
+            --primary: #a8c7fa;
+            --primary-hover: #d3e3fd;
+            --primary-bg: #0f2a52;
+            --on-primary: #062e6f;
+            --knob: #e3e3e3;
+            --danger: #f2b8b5;
+            --danger-hover: #f9dedc;
+            --danger-bg: #3c1e1d;
+            --warning: #fdd663;
+            --c-recur: #d7aefb;
+            --c-loc: #81c995;
+            --c-cal: #78d9ec;
+            --hl-date: rgba(168, 199, 250, 0.28);
+            --hl-recur: rgba(215, 174, 251, 0.28);
+            --hl-loc: rgba(129, 201, 149, 0.28);
+            --hl-details: rgba(253, 214, 99, 0.25);
+            --hl-cal: rgba(120, 217, 236, 0.25);
+        }
+
+        @media (prefers-color-scheme: dark) {
+:root:not([data-theme='light']) {
+            color-scheme: dark;
+            --bg: #1f1f1f;
+            --text-strong: #e3e3e3;
+            --text: #c4c7c5;
+            --text-2: #a8abaf;
+            --text-3: #8e918f;
+            --border: #444746;
+            --divider: #333537;
+            --hover: #2d2f31;
+            --row-alt: #252628;
+            --chip: #2d2f31;
+            --card: #28292a;
+            --card-border: #3c3d3f;
+            --primary: #a8c7fa;
+            --primary-hover: #d3e3fd;
+            --primary-bg: #0f2a52;
+            --on-primary: #062e6f;
+            --knob: #e3e3e3;
+            --danger: #f2b8b5;
+            --danger-hover: #f9dedc;
+            --danger-bg: #3c1e1d;
+            --warning: #fdd663;
+            --c-recur: #d7aefb;
+            --c-loc: #81c995;
+            --c-cal: #78d9ec;
+            --hl-date: rgba(168, 199, 250, 0.28);
+            --hl-recur: rgba(215, 174, 251, 0.28);
+            --hl-loc: rgba(129, 201, 149, 0.28);
+            --hl-details: rgba(253, 214, 99, 0.25);
+            --hl-cal: rgba(120, 217, 236, 0.25);
+        }
+        }
+
+        :root {
+            --font: 'Google Sans', 'Google Sans Text', Roboto, system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+        }
+
         body {
             width: 380px;
             max-height: 600px;
             height: fit-content;
             margin: 0;
             padding: 0;
-            font-family: 'Google Sans', Roboto, Arial, sans-serif;
-            background: white;
+            font-family: var(--font);
+            background: var(--bg);
+            color: var(--text);
             box-sizing: border-box;
             overflow-y: auto;
         }
@@ -22,184 +130,291 @@
             flex-direction: column;
         }
 
-        /* Settings Container */
-        .settings-container {
+        /* Help and settings views */
+        .view {
             display: none;
             padding: 16px;
             box-sizing: border-box;
-            flex-direction: column;
         }
 
-        .settings-header {
+        .view.active {
+            display: block;
+        }
+
+        .view-header {
             display: flex;
             align-items: center;
-            justify-content: space-between;
-            margin-bottom: 16px;
-            padding-bottom: 12px;
-            border-bottom: 1px solid #dadce0;
+            gap: 8px;
+            margin: -4px 0 12px -6px;
         }
 
-        .settings-title {
+        .view-title {
             font-size: 16px;
             font-weight: 500;
-            color: #3c4043;
+            color: var(--text-strong);
             margin: 0;
         }
 
-        .settings-back-btn {
-            background: transparent;
-            color: #5f6368;
-            border: 1px solid #dadce0;
-            border-radius: 4px;
-            padding: 6px 12px;
-            font-size: 14px;
-            cursor: pointer;
-            transition: background-color 0.2s ease;
-        }
-
-        .settings-back-btn:hover {
-            background: #f8f9fa;
-        }
-
-        .calendar-table-container {
-            max-height: 400px;
-            overflow-y: auto;
-        }
-
-        .calendar-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 14px;
-        }
-
-        .calendar-table th {
-            background: #f8f9fa;
-            color: #3c4043;
-            font-weight: 500;
-            padding: 12px 8px;
-            text-align: left;
-            border: 1px solid #dadce0;
-            position: sticky;
-            top: 0;
-        }
-
-        .calendar-table td {
-            padding: 8px;
-            border: 1px solid #dadce0;
-            vertical-align: middle;
-        }
-
-        .calendar-table tr:nth-child(even) {
-            background: #fafafa;
-        }
-
-        .add-row {
-            background: #e8f0fe !important;
-        }
-
-        .nickname-input, .calendar-id-input {
-            width: 100%;
-            border: 1px solid #dadce0;
-            border-radius: 4px;
-            padding: 6px 8px;
-            font-size: 13px;
-            font-family: 'Google Sans', Roboto, Arial, sans-serif;
-            outline: none;
-            box-sizing: border-box;
-        }
-
-        .nickname-input:focus, .calendar-id-input:focus {
-            border-color: #4285f4;
-            box-shadow: 0 0 0 1px #4285f4;
-        }
-
-        .nickname-cell {
-            font-weight: 500;
-            color: #1a73e8;
-        }
-
-        .calendar-id-cell {
-            font-family: 'Courier New', monospace;
-            font-size: 12px;
-            color: #5f6368;
-            max-width: 150px;
-            word-break: break-all;
-        }
-
-        .save-btn, .remove-btn {
-            padding: 6px 12px;
-            border-radius: 4px;
-            font-size: 12px;
-            font-weight: 500;
-            cursor: pointer;
+        .icon-btn {
+            flex: none;
+            width: 32px;
+            height: 32px;
+            padding: 0;
             border: none;
-            transition: all 0.2s ease;
-            font-family: 'Google Sans', Roboto, Arial, sans-serif;
+            border-radius: 50%;
+            background: transparent;
+            color: var(--text-2);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background-color 0.15s ease, color 0.15s ease;
         }
 
-        .save-btn {
-            background: #4285f4;
-            color: white;
+        .icon-btn:hover {
+            background: var(--hover);
+            color: var(--text-strong);
         }
 
-        .save-btn:hover {
-            background: #3367d6;
+        .icon-btn:focus-visible,
+        .quick-event-btn:focus-visible,
+        .link-btn:focus-visible {
+            outline: 2px solid var(--primary);
+            outline-offset: 2px;
         }
 
-        .remove-btn {
-            background: #d93025;
-            color: white;
+        .icon-btn svg {
+            width: 20px;
+            height: 20px;
+            fill: currentColor;
         }
 
-        .remove-btn:hover {
-            background: #b52d20;
+        .header-actions {
+            display: flex;
+            gap: 2px;
+            margin: -4px -6px 0 0;
         }
 
-        /* Settings sections */
         .settings-section {
-            margin-bottom: 24px;
-            padding-bottom: 16px;
-            border-bottom: 1px solid #f0f0f0;
-        }
-
-        .settings-section:last-child {
-            border-bottom: none;
+            padding: 12px 0 16px;
+            border-top: 1px solid var(--divider);
         }
 
         .settings-section-title {
             font-size: 14px;
             font-weight: 500;
-            color: #3c4043;
-            margin: 0 0 12px 0;
+            color: var(--text-strong);
+            margin: 0 0 4px 0;
         }
 
-        .settings-option {
+        .settings-description {
+            font-size: 12px;
+            color: var(--text-2);
+            line-height: 1.5;
+            margin: 0 0 10px;
+        }
+
+        /* Calendar nicknames */
+        .calendar-list {
+            list-style: none;
+            margin: 0 0 12px;
+            padding: 0;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .calendar-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 6px 8px 12px;
+        }
+
+        .calendar-item + .calendar-item {
+            border-top: 1px solid var(--divider);
+        }
+
+        .calendar-item-text {
+            flex: 1;
+            min-width: 0;
             display: flex;
             flex-direction: column;
+            gap: 2px;
+        }
+
+        .calendar-item-name {
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-strong);
+        }
+
+        .calendar-item-id {
+            font-size: 12px;
+            color: var(--text-2);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .calendar-badge {
+            display: inline-block;
+            font-size: 11px;
+            font-weight: 500;
+            line-height: 16px;
+            padding: 0 6px;
+            border-radius: 8px;
+            background: var(--primary-bg);
+            color: var(--primary);
+            vertical-align: 1px;
+        }
+
+        .calendar-empty {
+            padding: 12px;
+            font-size: 13px;
+            color: var(--text-2);
+        }
+
+        .remove-btn:hover {
+            background: var(--danger-bg);
+            color: var(--danger);
+        }
+
+        .field {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            margin-bottom: 10px;
+        }
+
+        .field-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .field-label {
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--text-2);
+        }
+
+        .text-field,
+        .select-field {
+            width: 100%;
+            box-sizing: border-box;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-family: var(--font);
+            font-size: 14px;
+            color: var(--text-strong);
+            background: var(--bg);
+            outline: none;
+        }
+
+        .select-field {
+            width: auto;
+            min-width: 160px;
+            padding: 6px 8px;
+        }
+
+        .text-field:focus,
+        .select-field:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 1px var(--primary);
+        }
+
+        .add-calendar {
+            background: var(--card);
+            border: 1px solid var(--card-border);
+            border-radius: 12px;
+            padding: 12px;
+        }
+
+        .add-calendar-title {
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-strong);
+            margin: 0 0 10px;
+        }
+
+        .field-help {
+            font-size: 12px;
+            color: var(--text-2);
+            line-height: 1.5;
+            margin: 2px 0 0;
+        }
+
+        .add-calendar-actions {
+            display: flex;
+            justify-content: flex-end;
+        }
+
+        .inline-message {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            gap: 4px 10px;
+            font-size: 12px;
+            line-height: 1.4;
+            padding: 8px 10px;
+            border-radius: 8px;
+            margin: 0 0 10px;
+            color: var(--text);
+            background: var(--chip);
+        }
+
+        .inline-message[hidden] {
+            display: none;
+        }
+
+        .inline-message > span {
+            flex: 1 1 auto;
+        }
+
+        .inline-message-error {
+            color: var(--danger);
+            background: var(--danger-bg);
+        }
+
+        .inline-message-warning {
+            color: var(--text-strong);
+            background: var(--chip);
+        }
+
+        .inline-message-success {
+            color: var(--primary);
+            background: var(--primary-bg);
         }
 
         /* Toggle switch */
         .toggle-container {
             display: flex;
             align-items: center;
+            justify-content: space-between;
             cursor: pointer;
             gap: 12px;
-            margin-bottom: 8px;
+            margin-bottom: 4px;
         }
 
         .toggle-input {
             appearance: none;
+            flex: none;
             width: 44px;
             height: 24px;
+            margin: 0;
             border-radius: 12px;
-            background: #dadce0;
+            background: var(--border);
             position: relative;
             cursor: pointer;
             transition: background-color 0.3s ease;
         }
 
         .toggle-input:checked {
-            background: #4285f4;
+            background: var(--primary);
         }
 
         .toggle-input::before {
@@ -208,7 +423,7 @@
             width: 20px;
             height: 20px;
             border-radius: 50%;
-            background: white;
+            background: var(--knob);
             top: 2px;
             left: 2px;
             transition: transform 0.3s ease;
@@ -219,24 +434,85 @@
             transform: translateX(20px);
         }
 
-        .toggle-label {
-            font-size: 14px;
-            color: #3c4043;
-            font-weight: 400;
+        .toggle-input:focus-visible {
+            outline: 2px solid var(--primary);
+            outline-offset: 2px;
         }
 
-        .settings-description {
+        .toggle-label {
+            font-size: 14px;
+            color: var(--text-strong);
+        }
+
+        /* @nickname suggestions */
+        .mention-menu {
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: calc(100% + 4px);
+            z-index: 5;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
+            padding: 4px;
+            max-height: 180px;
+            overflow-y: auto;
+        }
+
+        .mention-menu[hidden] {
+            display: none;
+        }
+
+        .mention-option {
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+            padding: 6px 8px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .mention-option.active {
+            background: var(--primary-bg);
+        }
+
+        .mention-name {
+            font-weight: 500;
+            color: var(--text-strong);
+        }
+
+        .mention-id {
+            color: var(--text-2);
             font-size: 12px;
-            color: #5f6368;
-            line-height: 1.4;
-            margin: 0;
-            margin-left: 56px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .mention-setup {
+            color: var(--primary);
+        }
+
+        .preview-hint {
+            margin: 8px 0 0;
+            font-size: 12px;
+            color: var(--text-3);
+        }
+
+        .preview-hint kbd {
+            font-family: inherit;
+            font-size: 11px;
+            padding: 0 4px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
         }
 
         /* Reuse the same styles from content.css */
         .quick-event-header {
             display: flex;
-            align-items: center;
+            align-items: flex-start;
             justify-content: space-between;
             margin-bottom: 12px;
         }
@@ -244,116 +520,317 @@
         .quick-event-title {
             font-size: 16px;
             font-weight: 500;
-            color: #3c4043;
+            color: var(--text);
             margin: 0;
+        }
+
+        /* Embedded in Google Calendar: the host panel provides the frame. */
+        .embedded body {
+            width: auto;
+            max-height: none;
+            overflow: visible;
+        }
+
+        .shortcut-keys {
+            display: inline-flex;
+            gap: 3px;
+            vertical-align: middle;
+        }
+
+        .shortcut-keys kbd {
+            font-family: inherit;
+            font-size: 11px;
+            line-height: 16px;
+            min-width: 10px;
+            padding: 0 5px;
+            text-align: center;
+            color: var(--text);
+            background: var(--chip);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+        }
+
+        .shortcut-missing {
+            font-size: 13px;
+            color: var(--warning);
+        }
+
+        .shortcut-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 8px;
+        }
+
+        .shortcut-row .shortcut-keys kbd {
+            font-size: 13px;
+            line-height: 22px;
+            padding: 0 8px;
+        }
+
+        .link-btn {
+            background: none;
+            border: none;
+            padding: 0;
+            font: inherit;
+            color: var(--primary);
+            cursor: pointer;
+        }
+
+        .link-btn:hover {
+            text-decoration: underline;
         }
 
         .quick-event-subtitle {
             font-size: 12px;
-            color: #5f6368;
+            color: var(--text-2);
             margin: 0;
             margin-top: 2px;
         }
 
-        .quick-event-input {
+        /* Input with a highlight layer behind it. Both layers must share
+           exactly the same box and font metrics so the marks line up. */
+        .input-wrap {
+            position: relative;
+            background: var(--bg);
+            border-radius: 8px;
+        }
+
+        .quick-event-input,
+        .input-highlights {
             width: 100%;
-            border: 1px solid #dadce0;
-            border-radius: 4px;
-            padding: 12px 16px;
-            font-size: 14px;
-            font-family: 'Google Sans', Roboto, Arial, sans-serif;
-            outline: none;
-            transition: border-color 0.2s ease, box-shadow 0.2s ease;
             box-sizing: border-box;
-            background: white;
+            margin: 0;
+            border: 1px solid transparent;
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-family: var(--font);
+            font-size: 14px;
+            line-height: 20px;
+            letter-spacing: normal;
+            white-space: pre-wrap;
+            overflow-wrap: break-word;
+            word-break: normal;
+            min-height: 62px;
+        }
+
+        .quick-event-input {
+            position: relative;
+            z-index: 1;
+            display: block;
+            border-color: var(--border);
+            background: transparent;
+            color: var(--text-strong);
+            outline: none;
             resize: none;
-            min-height: 60px;
-            max-height: 120px;
+            overflow-y: auto;
+            max-height: 160px;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .input-highlights {
+            position: absolute;
+            inset: 0;
+            z-index: 0;
+            color: transparent;
+            overflow: hidden;
+            pointer-events: none;
+        }
+
+        .input-highlights mark {
+            color: transparent;
+            border-radius: 3px;
+            /* stretch the tint without changing text width */
+            box-shadow: 0 0 0 1px var(--hl);
+            background: var(--hl);
         }
 
         .quick-event-input:focus {
-            border-color: #4285f4;
-            box-shadow: 0 0 0 1px #4285f4;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 1px var(--primary);
         }
 
         .quick-event-input::placeholder {
-            color: #5f6368;
-            font-style: normal;
+            color: var(--text-3);
         }
 
-        .quick-event-help {
+        /* One colour per kind of token, shared by the highlight in the input
+           and the matching icon in the preview card. */
+        .hl-date, .hl-duration { --hl: var(--hl-date); }
+        .hl-recurrence { --hl: var(--hl-recur); }
+        .hl-location { --hl: var(--hl-loc); }
+        .hl-details { --hl: var(--hl-details); }
+        .hl-calendar { --hl: var(--hl-cal); }
+
+        /* Live preview */
+        .preview {
+            margin-top: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 330px;
+            overflow-y: auto;
+        }
+
+        .preview-card {
+            border: 1px solid var(--card-border);
+            border-left: 3px solid var(--primary);
+            border-radius: 8px;
+            padding: 8px 10px;
+            background: var(--card);
+        }
+
+        .preview-card.has-error {
+            border-left-color: var(--danger);
+            background: var(--danger-bg);
+        }
+
+        .preview-title {
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-strong);
+            margin-bottom: 4px;
+            overflow-wrap: anywhere;
+        }
+
+        .preview-muted {
+            color: var(--text-3);
+            font-weight: 400;
+        }
+
+        .preview-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            font-size: 12.5px;
+            line-height: 18px;
+            color: var(--text);
+            overflow-wrap: anywhere;
+        }
+
+        .preview-icon {
+            flex: none;
+            width: 14px;
+            height: 14px;
+            margin-top: 2px;
+            fill: currentColor;
+        }
+
+        .preview-row-when .preview-icon { color: var(--primary); }
+        .preview-row-recurrence .preview-icon { color: var(--c-recur); }
+        .preview-row-location .preview-icon { color: var(--c-loc); }
+        .preview-row-details .preview-icon { color: var(--warning); }
+        .preview-row-calendar .preview-icon { color: var(--c-cal); }
+        .preview-row-warning { color: var(--warning); }
+        .preview-row-error { color: var(--danger); }
+
+        .preview-clamp {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .preview-empty {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .preview-empty-label {
             font-size: 12px;
-            color: #5f6368;
-            margin-top: 8px;
-            line-height: 1.4;
+            color: var(--text-3);
+        }
+
+        .example-chip {
+            font-family: inherit;
+            font-size: 12px;
+            color: var(--text);
+            background: var(--chip);
+            border: 1px solid transparent;
+            border-radius: 999px;
+            padding: 4px 10px;
+            cursor: pointer;
+            text-align: left;
+        }
+
+        .example-chip:hover {
+            background: var(--card-border);
+        }
+
+        .example-chip:focus-visible {
+            outline: 2px solid var(--primary);
+            outline-offset: 1px;
         }
 
         .quick-event-actions {
             display: flex;
             gap: 8px;
-            margin-top: 4px;
+            margin-top: 12px;
             justify-content: flex-end;
         }
 
+        .quick-event-status {
+            margin-right: auto;
+            align-self: center;
+            background: none;
+            border: none;
+            padding: 0;
+            font-family: inherit;
+            font-size: 12px;
+            color: var(--danger);
+            cursor: pointer;
+            text-align: left;
+        }
+
+        .quick-event-status[hidden] {
+            display: none;
+        }
+
         .quick-event-btn {
-            padding: 8px 16px;
-            border-radius: 4px;
+            padding: 8px 18px;
+            border-radius: 18px;
             font-size: 14px;
             font-weight: 500;
             cursor: pointer;
             border: none;
             transition: all 0.2s ease;
-            font-family: 'Google Sans', Roboto, Arial, sans-serif;
+            font-family: var(--font);
         }
 
         .quick-event-btn-primary {
-            background: #4285f4;
-            color: white;
+            background: var(--primary);
+            color: var(--on-primary);
         }
 
         .quick-event-btn-primary:hover {
-            background: #3367d6;
+            background: var(--primary-hover);
             box-shadow: 0 1px 3px rgba(0,0,0,0.2);
         }
 
         .quick-event-btn-primary:disabled {
-            background: #dadce0;
-            color: #5f6368;
+            background: var(--border);
+            color: var(--text-2);
             cursor: not-allowed;
         }
 
         .quick-event-btn-secondary {
             background: transparent;
-            color: #5f6368;
-            border: 1px solid #dadce0;
+            color: var(--text-2);
+            border: 1px solid var(--border);
         }
 
         .quick-event-btn-secondary:hover {
-            background: #f8f9fa;
-        }
-
-        .quick-event-btn-settings {
-            background: transparent;
-            color: #5f6368;
-            border: 1px solid #dadce0;
-            width: 36px;
-            height: 36px;
-            padding: 6px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 16px;
-        }
-
-        .quick-event-btn-settings:hover {
-            background: #f8f9fa;
+            background: var(--hover);
         }
 
         .quick-event-loading {
             display: none;
             align-items: center;
             gap: 8px;
-            color: #5f6368;
+            color: var(--text-2);
             font-size: 14px;
             margin-top: 12px;
         }
@@ -365,8 +842,8 @@
         .quick-event-spinner {
             width: 16px;
             height: 16px;
-            border: 2px solid #dadce0;
-            border-top: 2px solid #4285f4;
+            border: 2px solid var(--border);
+            border-top: 2px solid var(--primary);
             border-radius: 50%;
             animation: spin 0.8s linear infinite;
         }
@@ -377,14 +854,14 @@
         }
 
         .error-message {
-            color: #d93025;
+            color: var(--danger);
             font-size: 12px;
             margin-top: 8px;
             margin-bottom: 8px;
             padding: 8px 12px;
-            background: #fce8e6;
+            background: var(--danger-bg);
             border-radius: 4px;
-            border-left: 4px solid #d93025;
+            border-left: 4px solid var(--danger);
             line-height: 1.4;
             word-wrap: break-word;
             display: none;
@@ -395,56 +872,13 @@
             display: block;
         }
 
-        /* Help Container */
-        .help-container {
-            display: none;
-            padding: 16px;
-            box-sizing: border-box;
-            flex-direction: column;
-        }
-
-        .help-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 16px;
-            padding-bottom: 12px;
-            border-bottom: 1px solid #dadce0;
-        }
-
-        .help-title {
-            font-size: 16px;
-            font-weight: 500;
-            color: #3c4043;
-            margin: 0;
-        }
-
-        .help-back-btn {
-            background: transparent;
-            color: #5f6368;
-            border: 1px solid #dadce0;
-            border-radius: 4px;
-            padding: 6px 12px;
-            font-size: 14px;
-            cursor: pointer;
-            transition: background-color 0.2s ease;
-        }
-
-        .help-back-btn:hover {
-            background: #f8f9fa;
-        }
-
-        .help-content {
-            max-height: 400px;
-            overflow-y: auto;
-        }
 
         .help-section {
             margin-bottom: 20px;
         }
 
         .help-section h4 {
-            color: #3c4043;
+            color: var(--text);
             font-size: 14px;
             font-weight: 500;
             margin: 0 0 8px 0;
@@ -456,14 +890,14 @@
         }
 
         .help-section li {
-            color: #5f6368;
+            color: var(--text-2);
             font-size: 13px;
             line-height: 1.5;
             margin-bottom: 4px;
         }
 
         .help-section li strong {
-            color: #3c4043;
+            color: var(--text);
             font-weight: 500;
         }
     </style>
@@ -473,39 +907,158 @@
         <div class="quick-event-header">
             <div>
                 <h3 class="quick-event-title">Quick Add Event</h3>
-                <p class="quick-event-subtitle">Google Calendar Natural Language Input (⌘+E)</p>
+                <p class="quick-event-subtitle" id="quick-event-shortcut"></p>
+            </div>
+            <div class="header-actions">
+                <button type="button" class="icon-btn" id="quick-event-help" title="Help" aria-label="Help"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 17h-2v-2h2v2zm2.1-7.7-.9.9c-.7.7-1.2 1.3-1.2 2.8h-2v-.5c0-1.1.4-2.1 1.2-2.8l1.2-1.3c.4-.3.6-.8.6-1.4a2 2 0 0 0-4 0H8a4 4 0 0 1 8 0c0 .9-.4 1.7-.9 2.3z"/></svg></button>
+                <button type="button" class="icon-btn" id="quick-event-settings" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5L19.4 13zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg></button>
             </div>
         </div>
-        
-        <textarea 
-            id="quick-event-input"
-            class="quick-event-input" 
-            placeholder="Lunch next Tuesday at 1"
-            aria-label="Enter event details in natural language"
-            autofocus
-        ></textarea>
-        
-        <div class="quick-event-help" id="quick-event-help-text">
-            <!-- Will be populated by JavaScript -->
+
+        <div class="input-wrap">
+            <div class="input-highlights" id="quick-event-highlights" aria-hidden="true"></div>
+            <textarea
+                id="quick-event-input"
+                class="quick-event-input"
+                placeholder="Lunch next Tuesday at 1"
+                aria-label="Enter event details in natural language"
+                aria-describedby="quick-event-preview"
+                aria-autocomplete="list"
+                aria-controls="mention-menu"
+                aria-expanded="false"
+                rows="2"
+                spellcheck="false"
+                autofocus
+            ></textarea>
+            <div class="mention-menu" id="mention-menu" role="listbox" aria-label="Calendars" hidden></div>
         </div>
 
+        <div class="preview" id="quick-event-preview" aria-live="polite"></div>
+
         <div class="error-message" id="error-message"></div>
-        
+
         <div class="quick-event-loading" id="loading">
             <div class="quick-event-spinner"></div>
             <span>Creating events...</span>
         </div>
-        
+
         <div class="quick-event-actions">
-            <button class="quick-event-btn quick-event-btn-secondary" id="quick-event-help">
-                Help
+            <button type="button" class="quick-event-status" id="quick-event-status" hidden></button>
+            <button type="button" class="quick-event-btn quick-event-btn-primary" id="quick-event-create" disabled>
+                Add event
             </button>
-            <button class="quick-event-btn quick-event-btn-primary" id="quick-event-create" disabled>
-                Create Event(s)
-            </button>
-            <button class="quick-event-btn quick-event-btn-settings" id="quick-event-settings" title="Calendar Settings">
-                ⚙️
-            </button>
+        </div>
+    </div>
+
+    <div class="view help-container" id="help-view">
+        <div class="view-header">
+            <button type="button" class="icon-btn" data-back title="Back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20v-2z"/></svg></button>
+            <h3 class="view-title">How to write events</h3>
+        </div>
+        <div class="help-content">
+            <div class="help-section">
+                <h4>Basics</h4>
+                <ul>
+                    <li>"Clean the house tomorrow 2pm"</li>
+                    <li>"Lunch Friday 1pm to 2pm", "Call mom tomorrow evening"</li>
+                    <li>No time makes an all-day event: "Offsite Jan 12", "Trip 9/1-9/10"</li>
+                    <li>"for 90 min", "for 2 hours", "Conference Mar 3 for 3 days"</li>
+                </ul>
+            </div>
+            <div class="help-section">
+                <h4>Details and places</h4>
+                <ul>
+                    <li><strong>Location:</strong> "Dinner l(Cafe Rio)"</li>
+                    <li><strong>Description:</strong> "Meeting d(project timeline)"</li>
+                    <li><strong>Links</strong> go into the description; Zoom, Meet and Teams links become the location</li>
+                </ul>
+            </div>
+            <div class="help-section">
+                <h4>Repeats</h4>
+                <ul>
+                    <li>"every day", "every Mon and Wed", "every other Friday", "every weekday", "every year"</li>
+                    <li>Ending: "every Monday until March", "every week for 6 weeks", "every Tuesday 10 times"</li>
+                </ul>
+            </div>
+            <div class="help-section">
+                <h4>Calendars</h4>
+                <ul>
+                    <li>Add nicknames in Settings, then type <strong>@work</strong>; suggestions appear as you type @</li>
+                    <li>Pick a default calendar in Settings for events without an @nickname</li>
+                </ul>
+            </div>
+            <div class="help-section">
+                <h4>Faster</h4>
+                <ul>
+                    <li>Several events at once: "Jam session 1pm; Carlos birthday 5pm every year"</li>
+                    <li>Press <strong>↑</strong> in an empty box for things you added recently</li>
+                    <li>In the address bar, type <strong>cal</strong>, a space, then your event</li>
+                    <li>Change the keyboard shortcut in Settings</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="view settings-container" id="settings-view">
+        <div class="view-header">
+            <button type="button" class="icon-btn" data-back id="settings-back" title="Back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20v-2z"/></svg></button>
+            <h3 class="view-title">Settings</h3>
+        </div>
+
+        <div class="settings-section">
+            <h4 class="settings-section-title">Calendars</h4>
+            <p class="settings-description">Give a calendar a nickname, then type it in an event, like <strong>Gym 7am @fitness</strong>. Events without a nickname go to the default calendar.</p>
+            <ul class="calendar-list" id="calendar-list"></ul>
+
+            <div class="field-row">
+                <label class="field-label" for="default-calendar">Default calendar</label>
+                <select class="select-field" id="default-calendar"></select>
+            </div>
+
+            <div class="inline-message" id="calendar-message" role="status" hidden></div>
+
+            <div class="add-calendar">
+                <p class="add-calendar-title">Add a calendar</p>
+                <div class="field">
+                    <label class="field-label" for="new-nickname">Nickname</label>
+                    <input type="text" class="text-field" id="new-nickname" placeholder="@work" maxlength="50" autocomplete="off">
+                </div>
+                <div class="field">
+                    <label class="field-label" for="new-calendar-id">Calendar ID</label>
+                    <input type="text" class="text-field" id="new-calendar-id" placeholder="abc123@group.calendar.google.com" maxlength="254" autocomplete="off" spellcheck="false">
+                    <p class="field-help">
+                        In Google Calendar, open
+                        <button type="button" class="link-btn" data-open-calendar-settings>Settings</button>,
+                        pick the calendar under "Settings for my calendars", and copy
+                        <strong>Calendar ID</strong> from "Integrate calendar". For your main calendar it's your email address.
+                    </p>
+                </div>
+                <div class="add-calendar-actions">
+                    <button type="button" class="quick-event-btn quick-event-btn-primary" id="save-calendar">Save</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="settings-section">
+            <h4 class="settings-section-title">Keyboard shortcut</h4>
+            <div class="shortcut-row">
+                <span class="shortcut-keys" id="shortcut-current"></span>
+                <button type="button" class="quick-event-btn quick-event-btn-secondary" id="shortcut-change">Change</button>
+            </div>
+            <p class="settings-description">
+                Opens this window from any tab. Chrome manages extension shortcuts, so
+                <strong>Change</strong> opens Chrome's shortcuts page: find this extension
+                and click the pencil next to "Activate the extension".
+            </p>
+        </div>
+
+        <div class="settings-section">
+            <label class="toggle-container">
+                <span class="toggle-label">Quick add button on Google Calendar</span>
+                <input type="checkbox" id="quick-add-toggle" class="toggle-input">
+            </label>
+            <p class="settings-description">Shows a "Quick add" button in the bottom-right corner of Google Calendar that opens this window.</p>
+            <div class="inline-message" id="toggle-message" role="status" hidden></div>
         </div>
     </div>
 
